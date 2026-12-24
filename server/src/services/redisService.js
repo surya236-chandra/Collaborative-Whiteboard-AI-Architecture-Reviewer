@@ -87,6 +87,7 @@ class RedisShortService {
     try {
       const isTls = env.REDIS_URL.startsWith("rediss://");
       this.client = new Redis(env.REDIS_URL, {
+        family: 0, // Dual-stack IPv4 + IPv6 (required for Railway *.railway.internal private networking & Upstash)
         maxRetriesPerRequest: 2,
         enableReadyCheck: true,
         lazyConnect: true,

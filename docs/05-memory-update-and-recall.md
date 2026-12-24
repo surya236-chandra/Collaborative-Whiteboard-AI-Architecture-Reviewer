@@ -68,6 +68,7 @@ At the start of **every new coding session**, perform this 60-second recall sequ
 | `PIT-04` | **Gemini SDK Version Confusion** | Always use the current official `@google/genai` SDK (`new GoogleGenAI({ apiKey })`, `ai.models.generateContent(...)`)—do **not** install legacy `@google/generative-ai`. |
 | `PIT-05` | **React Flow Parent Zone Ordering** | In `@xyflow/react`, parent `zone` nodes MUST appear **before** their child nodes in the `nodes[]` array, otherwise child coordinates break. Sort `zone` nodes first in both `patchApplier.js` and `Board` normalization. |
 | `PIT-06` | **Socket.io CORS Mismatch** | Pass the exact same `CLIENT_URL` allowlist to both Express `cors()` and `new Server(httpServer, { cors: { origin: allowedOrigins, credentials: true } })`. |
+| `PIT-07` | **Railway Private Redis IPv6 DNS (`ENOTFOUND redis.railway.internal`)** | Railway private service hostnames (`*.railway.internal`) resolve over IPv6, whereas `ioredis` defaults to IPv4 (`family: 4`). Always pass `family: 0` to `new Redis(url, { family: 0, ... })` for dual-stack IPv4/IPv6 compatibility across Railway Redis and Upstash. |
 
 ---
 
@@ -89,4 +90,5 @@ Update `docs/05-memory-update-and-recall.md` immediately whenever any of the fol
 - **2026-12-24:** Added **Per-User Quotas, Email OTP Authentication (`nodemailer`), Redis Short-Lived Services (`ioredis` w/ Upstash/Railway + memory TTL fallback), Admin Role & `/admin` Console for `suryachandra2362000@gmail.com`, and `railway.json`** (`ADR-011`). Verified 36/36 tests passing + clean Vite build.
 - **2026-12-24:** Provisioned live cloud infrastructure (non-secret topology metadata):
   - **MongoDB Atlas:** Org `Surya's Org - 2026-09-21`, Project `ArchBoard-AI` (`6b2d0c11eb3569e4ac37e71d`), Free M0 Cluster `ArchBoardCluster` (`US_EAST_1`, SRV host `archboardcluster.qaydgje.mongodb.net`), DB user `archboard_app`, IP access list `0.0.0.0/0`.
-  - **Railway:** Project `ArchBoard-AI` (`73fd055e-736f-4d91-b25e-6ca7bc29f122`, env `production`), Services: `Redis` (`2a324050-ebae-4396-81f0-cd448cc752c5`) and `archboard-api` (`ab648611-684b-4709-a121-42156eac2d86`), Public Domain: `https://archboard-api-production.up.railway.app`.
+  - **Railway:** Project `ArchBoard-AI` (`73fd055e-736f-4d91-b25e-6ca7bc29f122`, env `production`), Services: `Redis` (`2a324050-ebae-4396-81f0-cd448cc752c5`, LIVE) and `archboard-api` (`ab648611-684b-4709-a121-42156eac2d86`), Public Domain: `https://archboard-api-production.up.railway.app`, GitHub: `surya236-chandra/Collaborative-Whiteboard-AI-Architecture-Reviewer@main`.
+  - **Vercel:** Team `Surya's projects` (`team_5sD4TOOmBl3qD97L4dES2dbY`), Project `archboard-ai` (`prj_hoGtDfarv0seDO1ExP8cmlbUtE2t`), Primary Production URL: `https://archboard-ai-theta.vercel.app` (alias: `https://archboard-ai-suryas-projects-64c5e483.vercel.app`), `VITE_API_URL=https://archboard-api-production.up.railway.app`.
