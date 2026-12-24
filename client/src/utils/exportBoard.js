@@ -1,5 +1,9 @@
 import { toPng, toSvg } from "html-to-image";
-import { exportGraphToMermaid } from "@archboard/shared";
+import {
+  exportGraphToDockerCompose,
+  exportGraphToMermaid,
+  exportGraphToTerraform
+} from "@archboard/shared";
 
 function triggerDownload(href, filename) {
   const link = document.createElement("a");
@@ -104,5 +108,21 @@ ${findingsMd}
   const blob = new Blob([doc], { type: "text/markdown" });
   const url = URL.createObjectURL(blob);
   triggerDownload(url, `${slugify(title)}-rfc.md`);
+  URL.revokeObjectURL(url);
+}
+
+export function exportBoardDockerCompose(title, nodes, edges) {
+  const yml = exportGraphToDockerCompose({ title, nodes, edges });
+  const blob = new Blob([yml], { type: "text/yaml" });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, `${slugify(title)}-docker-compose.yml`);
+  URL.revokeObjectURL(url);
+}
+
+export function exportBoardTerraform(title, nodes, edges) {
+  const tf = exportGraphToTerraform({ title, nodes, edges });
+  const blob = new Blob([tf], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, `${slugify(title)}-main.tf`);
   URL.revokeObjectURL(url);
 }

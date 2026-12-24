@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import compression from "compression";
 import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
 import { LIMITS } from "@archboard/shared";
@@ -9,8 +10,11 @@ import { logger } from "./config/logger.js";
 import { requestIdMiddleware } from "./middleware/requestIdMiddleware.js";
 import { mongoSanitizeMiddleware } from "./middleware/validateMiddleware.js";
 import { createRateLimiters } from "./middleware/rateLimiter.js";
+import { requireAdmin, requireAuth } from "./middleware/authMiddleware.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { metricsMiddleware, metricsService } from "./services/metricsService.js";
 import { createHealthRouter } from "./routes/healthRoutes.js";
+import { createDocsRouter } from "./routes/docsRoutes.js";
 import { createAuthRouter } from "./routes/authRoutes.js";
 import { createBoardRouter } from "./routes/boardRoutes.js";
 import { createAIRouter } from "./routes/aiRoutes.js";
@@ -21,10 +25,12 @@ export function createApp({ aiClientOverride = null } = {}) {
   const app = express();
   const limiters = createRateLimiters();
 
-  // Render & cloud reverse proxy support (PIT-03)
+  // Cloud reverse proxy support (Railway / Render — PIT-03)
   app.set("trust proxy", 1);
 
   app.use(requestIdMiddleware);
+  app.use(metricsMiddleware);
+  app.use(compression());
 
   if (env.NODE_ENV !== "test") {
     app.use(pinoHttp({ logger }));
@@ -55,8 +61,21 @@ export function createApp({ aiClientOverride = null } = {}) {
   app.use(cookieParser());
   app.use(mongoSanitizeMiddleware);
 
-  // Health route bypasses global limiter so cold-start probes never fail
+  // Health probes & interactive OpenAPI 3.1 docs bypass global limiter
   app.use("/api/health", createHealthRouter());
+  app.use("/api", createDocsRouter());
+
+  // Prometheus text-format SRE metrics (Admin-only)
+  app.get("/api/metrics", requireAuth, requireAdmin, (req, res) => {
+    const io = req.app.get("io");
+    const realtime = io?.getRealtimeStats?.() || {
+      activeRooms: 0,
+      activeSockets: 0,
+      redisPubSubActive: false
+    };
+    res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+    res.status(200).send(metricsService.renderPrometheus(realtime));
+  });
 
   app.use("/api", limiters.globalLimiter);
   app.use("/api/auth", createAuthRouter(limiters));

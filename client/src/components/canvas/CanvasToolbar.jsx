@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Command,
   Download,
+  Gauge,
   HelpCircle,
   History,
   LayoutGrid,
@@ -37,6 +38,8 @@ export function CanvasToolbar({
   onToggleSnap,
   isSimulating = false,
   onToggleSimulate,
+  capacityOpen = false,
+  onToggleCapacity,
   onClearCanvas,
   onZoomIn,
   onZoomOut,
@@ -50,6 +53,8 @@ export function CanvasToolbar({
   onCopyMermaid,
   onExportJson,
   onExportMarkdown,
+  onExportDockerCompose,
+  onExportTerraform,
   onImportJson
 }) {
   const canEdit = useBoardStore((s) => s.canEdit());
@@ -173,6 +178,20 @@ export function CanvasToolbar({
               action: () => {
                 onExportJson();
                 flash("JSON EXPORTED");
+              }
+            },
+            {
+              label: "Export docker-compose.yml (IaC)",
+              action: () => {
+                onExportDockerCompose?.();
+                flash("DOCKER-COMPOSE.YML DOWNLOADED");
+              }
+            },
+            {
+              label: "Export Terraform HCL (main.tf)",
+              action: () => {
+                onExportTerraform?.();
+                flash("TERRAFORM MAIN.TF DOWNLOADED");
               }
             }
           ].map((item) => (
@@ -371,6 +390,19 @@ export function CanvasToolbar({
               <span>HEALTHY</span>
             </>
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleCapacity}
+          title="Scale, Latency & Cloud Cost Estimator"
+          className={`rounded-[2px] p-2 transition ${
+            capacityOpen
+              ? "bg-sea/15 text-sea"
+              : "text-muted hover:bg-[var(--bg-surface)] hover:text-sea"
+          }`}
+        >
+          <Gauge className="h-3.5 w-3.5" />
         </button>
 
         <button

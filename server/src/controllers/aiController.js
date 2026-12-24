@@ -6,6 +6,7 @@ import { AppError } from "../middleware/errorHandler.js";
 import { resolveBoardRole } from "../middleware/boardRbacMiddleware.js";
 import { computeGraphHash } from "../services/graphHashService.js";
 import { redisService } from "../services/redisService.js";
+import { metricsService } from "../services/metricsService.js";
 import {
   generateArchitectureFromPrompt,
   runArchitectureReview
@@ -69,6 +70,7 @@ export function createAIController({ aiClientOverride = null } = {}) {
       // 1. Short-lived Redis hot cache check (sub-ms, 0 AI quota burned)
       const hotCached = await redisService.getJSON(redisCacheKey);
       if (hotCached) {
+        metricsService.recordAiCache(true);
         res.setHeader("X-Cache", "HIT");
         res.setHeader("X-Cache-Store", redisService.getStatus().mode);
         return res.status(200).json({
@@ -83,6 +85,7 @@ export function createAIController({ aiClientOverride = null } = {}) {
         .lean();
 
       if (cachedDoc) {
+        metricsService.recordAiCache(true);
         const formattedHit = formatReviewDoc(cachedDoc, true);
         await redisService.setJSON(redisCacheKey, formattedHit, ONE_HOUR_SECONDS);
         res.setHeader("X-Cache", "HIT");
@@ -92,6 +95,8 @@ export function createAIController({ aiClientOverride = null } = {}) {
           cached: true
         });
       }
+
+      metricsService.recordAiCache(false);
 
       // 3. Cache MISS -> Enforce per-user Redis hourly quota (configurable by Admin)
       const maxPerHour = req.user.quota?.maxAiReviewsPerHour ?? 10;

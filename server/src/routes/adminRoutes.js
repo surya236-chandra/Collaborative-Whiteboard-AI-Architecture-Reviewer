@@ -7,6 +7,7 @@ import {
   getAdminOverview,
   listAllBoards,
   listAllUsers,
+  listAuditLogs,
   updateUserQuota,
   updateUserStatus
 } from "../controllers/adminController.js";
@@ -22,6 +23,7 @@ export function createAdminRouter() {
   router.patch("/users/:userId/status", validateBody(AdminUpdateStatusSchema), updateUserStatus);
   router.delete("/users/:userId", deleteUserAccount);
   router.get("/boards", listAllBoards);
+  router.get("/audit-logs", listAuditLogs);
 
   return router;
 }

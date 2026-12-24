@@ -21,8 +21,10 @@ import {
 import { computeAutoLayout } from "../../utils/autoLayout.js";
 import {
   copyBoardMermaid,
+  exportBoardDockerCompose,
   exportBoardJson,
   exportBoardMarkdownRfc,
+  exportBoardTerraform,
   exportCanvasPng,
   exportCanvasSvg
 } from "../../utils/exportBoard.js";
@@ -35,6 +37,7 @@ import { CommandPalette } from "./CommandPalette.jsx";
 import { LiveCursors } from "./LiveCursors.jsx";
 import { RoomChatDrawer } from "./RoomChatDrawer.jsx";
 import { SelectionInspector } from "./SelectionInspector.jsx";
+import { CapacityEstimatorDrawer } from "./CapacityEstimatorDrawer.jsx";
 import { AISidebar } from "../ai/AISidebar.jsx";
 import { GenerateDiagramModal } from "../ai/GenerateDiagramModal.jsx";
 
@@ -91,6 +94,7 @@ export function WhiteboardCanvas({
   const [cursorFlow, setCursorFlow] = useState({ x: 0, y: 0 });
   const [cmdOpen, setCmdOpen] = useState(false);
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [capacityOpen, setCapacityOpen] = useState(false);
   const [simStatus, setSimStatus] = useState(null); // { active, text }
 
   const stopSimulation = useCallback(() => {
@@ -495,7 +499,9 @@ export function WhiteboardCanvas({
 
       <RoomChatDrawer onJumpToNode={handleJumpToNode} />
 
-      <SelectionInspector hiddenByDrawer={snapshotsOpen} />
+      <SelectionInspector hiddenByDrawer={snapshotsOpen || capacityOpen} />
+
+      <CapacityEstimatorDrawer open={capacityOpen} onClose={() => setCapacityOpen(false)} />
 
       <AISidebar
         onLocateElements={handleLocateElements}
@@ -527,6 +533,11 @@ export function WhiteboardCanvas({
         onToggleSnap={() => setSnapEnabled((v) => !v)}
         isSimulating={Boolean(simStatus?.active)}
         onToggleSimulate={handleToggleSimulate}
+        capacityOpen={capacityOpen}
+        onToggleCapacity={() => {
+          useAIStore.getState().setSidebarOpen(false);
+          setCapacityOpen((v) => !v);
+        }}
         onClearCanvas={() => {
           stopSimulation();
           clearCanvas();
@@ -563,14 +574,19 @@ export function WhiteboardCanvas({
             staticAnalysis
           })
         }
+        onExportDockerCompose={() =>
+          exportBoardDockerCompose(board?.title || "archboard", nodes, edges)
+        }
+        onExportTerraform={() =>
+          exportBoardTerraform(board?.title || "archboard", nodes, edges)
+        }
         onImportJson={handleImportJson}
       />
 
-      {/* Bottom-Left Abyssal Coordinate Telemetry Strip */}
-      <div className="pointer-events-none fixed bottom-4 left-4 z-20 hidden rounded-[2px] bg-[var(--bg-glass)] px-2.5 py-1 font-mono text-[11px] font-medium tracking-[0.14em] text-ink backdrop-blur-sm lg:block">
-        X: {cursorFlow.x} &nbsp;·&nbsp; Y: {cursorFlow.y} &nbsp;·&nbsp; ZOOM{" "}
-        {Math.round(zoom * 100)}% &nbsp;·&nbsp; REV v{board?.version || 1} &nbsp;·&nbsp;{" "}
-        <span className="font-semibold text-sea">ONLINE ●</span>
+      {/* Bottom-Left Compact Telemetry Badge (Aligned strictly beneath w-60 left palette so it NEVER overlaps centered toolbar) */}
+      <div className="pointer-events-none fixed bottom-3 left-3 z-20 hidden max-w-[240px] truncate rounded-[2px] border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-2.5 py-1 font-mono text-[10px] font-medium tracking-[0.1em] text-ink backdrop-blur-sm xl:block">
+        X:{cursorFlow.x} · Y:{cursorFlow.y} · v{board?.version || 1} ·{" "}
+        <span className="font-semibold text-sea">LIVE ●</span>
       </div>
 
       {/* Ctrl+K Spotlight Command Palette */}

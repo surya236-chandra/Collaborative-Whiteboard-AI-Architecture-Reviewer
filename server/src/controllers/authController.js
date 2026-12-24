@@ -11,6 +11,7 @@ import { provisionIsolatedDemoUser } from "../services/demoSeedService.js";
 import { redisService } from "../services/redisService.js";
 import { sendOtpEmail } from "../services/emailService.js";
 import { ADMIN_DEFAULT_QUOTA } from "../services/adminSeedService.js";
+import { recordAuditEvent } from "../services/auditService.js";
 
 const REFRESH_COOKIE_NAME = "archboard_refresh";
 const BCRYPT_ROUNDS = 12;
@@ -331,6 +332,15 @@ export async function refresh(req, res, next) {
       user.refreshTokenHash = null;
       await user.save();
       res.clearCookie(REFRESH_COOKIE_NAME, getClearCookieOptions());
+      recordAuditEvent({
+        action: "SECURITY_REFRESH_REPLAY",
+        actorId: user._id,
+        actorEmail: user.email,
+        targetType: "session",
+        targetId: user._id.toString(),
+        summary: `Revoked session after refresh token replay reuse detected for ${user.email}`,
+        ip: req.ip
+      });
       return next(
         new AppError(401, "TOKEN_REUSE_DETECTED", "Refresh token reuse detected; please log in again")
       );

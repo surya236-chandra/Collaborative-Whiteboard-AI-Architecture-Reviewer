@@ -1,32 +1,45 @@
-# ArchBoard AI — Collaborative System Design Whiteboard & AI Architecture Reviewer
+# ArchBoard AI — Real-Time Collaborative System Design Whiteboard & AI Architecture Reviewer
 
-> **100% Free-Tier Full-Stack Portfolio Project (\$0/month)** — Real-Time Collaborative System Architecture Canvas (`@xyflow/react` + `Socket.io`) + Deterministic Static Linter + Grounded Google Gemini 2.5 AI Reviewer + 1-Click Canvas Fix Patches.
+[![ArchBoard AI CI](https://github.com/surya236-chandra/Collaborative-Whiteboard-AI-Architecture-Reviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/surya236-chandra/Collaborative-Whiteboard-AI-Architecture-Reviewer/actions/workflows/ci.yml)
+
+> **Live Production App:** https://archboard-ai-theta.vercel.app  
+> **Live Interactive OpenAPI 3.1 Docs:** https://archboard-api-production.up.railway.app/api/docs  
+> **Live Health Probe:** https://archboard-api-production.up.railway.app/api/health  
+> **Operating Cost:** **\$0/month** (Vercel Hobby + Railway Express & Redis + MongoDB Atlas Free M0 + Google Gemini 3.5 Free Tier + Gmail SMTP via Vercel HTTPS Relay)
 
 ---
 
 ## Core Engineering Highlights
 
-- **Interactive Spatial Whiteboard (`/client`):** `@xyflow/react` v12 custom architecture nodes (`Client`, `Load Balancer`, `API Gateway`, `Server`, `Database`, `Redis Cache`, `Message Queue`, `External AI`, `Storage`, `Notes`, and resizable `Cloud VPC Zones`), animated SVG traffic edges, `Ctrl+K` Command Palette, 40-step Undo/Redo, `@dagrejs/dagre` Auto-Layout, and multi-format export (**PNG 2x, SVG, Mermaid.js, JSON import/export, Markdown RFC**).
-- **Real-Time Multi-User Collaboration (`Socket.io`):** JWT handshake authentication (`socketAuth.js`), server-enforced Board RBAC (`owner` / `editor` / `viewer` / public read-only + Fork), granular `canvas-delta` sync with 2.5s debounced MongoDB flushes, live projected cursors, peer selection rings, click-an-avatar **Follow Mode**, and ephemeral **Room Chat** with pinned node jump links.
-- **Dual-Layer Grounded AI Architecture Reviewer:**
-  - **Layer 1 (Zero-Quota Static Linter — `@archboard/shared`):** Instant client & server detection of 8 anti-patterns (`RULE-01` Client→DB leak, `RULE-02` SPOF, `RULE-03` missing API Gateway, `RULE-04` uncached high-fan-in DB, `RULE-05` deep sync chains, `RULE-06` cycles, `RULE-07` orphans, `RULE-08` unlabeled nodes).
-  - **Layer 2 (Google Gemini 2.5 Free Tier — `@google/genai`):** SHA-256 content-addressed response cache (`X-Cache: HIT`, 0 quota burned), prompt-injection tag isolation (`<UNTRUSTED_DIAGRAM_DATA>`), Zod + post-generation node/edge ID grounding filter (zero hallucinated references), deterministic `score <= 65` cap when Client→DB exposure exists, **1-click "Apply Fix" canvas patches**, **Text-to-Architecture ("Describe → Draw")**, and automatic 3-tier fallback (`gemini-2.5-flash` → `gemini-2.5-flash-lite` → deterministic static report).
-- **Security Hardening & Automated Verification:** Short-lived JWT (15m) + rotating `HttpOnly` refresh cookie (7d) with replay revocation, NoSQL injection prevention, strict CORS allowlist, `100kb` payload caps, Atlas M0 storage bounds (≤ 150 nodes, FIFO 10 snapshots, FIFO 25 reviews, 25 boards/user), and isolated 24h **Demo Sandboxes** pre-seeded with 4 templates.
+### Frontend Spatial Studio (`client/`)
+- **Interactive System Architecture Canvas (`@xyflow/react` v12):** 11 semantic node tiers (`Client`, `Load Balancer`, `API Gateway`, `Server`, `Database`, `Redis Cache`, `Message Queue`, `External AI`, `Object Storage`, `Notes`, resizable `Cloud VPC Zones`), animated SVG traffic edges, Dagre Auto-Layout, 40-step Undo/Redo, MiniMap, Snap-to-Grid toggle, and `Ctrl+K` Command Palette.
+- **Effortless Authoring UX:** Context-aware floating **`NodeToolbar`** with 1-click **`+ Connect Next`** tier wiring, live right-side **`SelectionInspector`** (component tier switcher, protocol tag presets, edge label presets & direction reverse), palette search, blank-canvas Quick-Start guide, and `?` shortcuts cheatsheet.
+- **Live Request-Flow Traffic Simulator:** Client-side multi-hop BFS request simulation animating traffic hop-by-hop from `Client` nodes and reporting unreachable/orphan tiers with 0 API cost.
+- **Interactive Scale, Latency & Cloud Cost Estimator:** Adjust target DAU (`1K → 5M`) to calculate live peak RPS, estimated critical-path p50/p95 latency, \$0 Free-Tier vs Managed AWS cost breakdown, and scale bottlenecks.
+- **1-Click Multi-Format & Infrastructure-as-Code (IaC) Export:** Export **PNG (2x)**, **SVG**, **Mermaid.js**, **Markdown RFC**, **JSON import/export**, runnable **`docker-compose.yml`**, and starter **Terraform HCL (`main.tf`)**.
+- **Performance & Resilience:** Route-level `React.lazy` + `Suspense` code splitting, branded React `ErrorBoundary`, decoupled Zustand stores (`useBoardStore` vs 20 Hz `useCollabStore`), and WCAG-audited **Abyssal Atlas (Dark)** / **Atelier Parchment (Light)** themes.
+
+### Backend, Real-Time & SRE Architecture (`server/` + `shared/` + `api/`)
+- **Horizontally Scalable Real-Time Collaboration (`Socket.io` + Redis Pub/Sub):** JWT handshake authentication (`socketAuth.js`), server-enforced Board RBAC (`owner`/`editor`/`viewer`/public fork), `@socket.io/redis-adapter` horizontal Pub/Sub, granular `canvas-delta` sync with atomic `expectedVersion` (`409 CONFLICT`), 2.5s debounced MongoDB flushes, live projected cursors, Follow Mode, and pinned Room Chat.
+- **Dual-Layer Grounded AI Reviewer (`@google/genai` + `@archboard/shared`):**
+  - **Layer 1 (Zero-Quota Static Linter):** Instant detection of 8 anti-patterns (`RULE-01` Client→DB leak, `RULE-02` SPOF, `RULE-03` missing API Gateway, `RULE-04` uncached high-fan-in DB, `RULE-05` deep chains, `RULE-06` cycles, `RULE-07` orphans, `RULE-08` unlabeled nodes).
+  - **Layer 2 (Google Gemini 3.5 Free Tier):** 2-tier SHA-256 content-addressed cache (Railway Redis 1h + MongoDB, `X-Cache: HIT`), prompt-injection tag isolation (`<UNTRUSTED_DIAGRAM_DATA>`), defensive LLM payload normalization + post-generation node/edge ID grounding, deterministic `score <= 65` ceiling on Client→DB exposure, **1-click Apply Fix patches**, **Text-to-Architecture**, and automatic 3-tier fallback (`gemini-3.5-flash-lite` → `gemini-3-flash-preview` → `static-fallback`).
+- **Security, Redis Governance & Email OTP:** 15m Access JWT + rotating 7d `HttpOnly` Refresh Cookie with replay-reuse revocation, Redis distributed rate limiting, Redis JWT logout blacklist (`revoked:jti:*`), 6-digit Redis TTL Email OTP delivered over HTTPS via an authenticated **Vercel Serverless Email Relay** ([api/send-email.mjs](./api/send-email.mjs)) bypassing Railway's Free-plan SMTP port block, and isolated 24h TTL Demo Sandboxes.
+- **SRE Observability & Admin Console (`/admin`):** Live HTTP p50/p95 latency, error rate, AI cache hit ratio, active WebSocket rooms, heap memory, Prometheus text exposition (`GET /api/metrics`), Kubernetes-style `/api/health/live` & `/api/health/ready` probes, **30-day TTL immutable Audit Trail** (`AuditLog`), and interactive OpenAPI 3.1 docs (`GET /api/docs`).
 
 ---
 
-## 100% Free Tech Stack (\$0/Month)
+## 100% Free-Tier Cloud Topology (\$0/Month)
 
-| Layer | Technology | Free Hosting / Service Options |
+| Layer | Technology | Live Production Hosting |
 | :--- | :--- | :--- |
-| **Frontend** | React 18, Vite, Tailwind CSS, `@xyflow/react`, Zustand, `prism-react-renderer` | **Vercel Hobby** (Free) |
-| **Backend** | Node.js 20, Express, Socket.io, Mongoose, `ioredis`, `nodemailer`, Zod, Pino | **Railway** (`railway.json`) or **Render Free Web Service** |
-| **Database** | MongoDB Atlas M0 Sandbox (512 MB) | **MongoDB Atlas Free Forever** |
-| **Short-Services Cache** | **Redis** (`ioredis`: 6-digit Email OTP TTLs, per-user hourly AI quotas, hot SHA-256 AI cache, JWT logout revocation) | **Upstash Redis Free (500k cmds/mo)** or **Railway Redis** (automatic in-memory TTL fallback locally) |
-| **Email Auth (OTP)** | **Nodemailer** (6-digit Email Verification + Passwordless Email OTP Login) | **Gmail SMTP** (free App Password) or **Brevo Free** |
-| **Admin Governance** | Role-based `/admin` Console & `/api/admin/*` (per-user custom quotas, verify/suspend/delete users, platform boards) | Pre-configured for **`suryachandra2362000@gmail.com`** (`ADMIN_EMAIL`) |
-| **Gen AI** | `@google/genai` (`gemini-2.5-flash` / `gemini-2.5-flash-lite`) | **Google AI Studio Free Tier** |
-| **CI / Tests** | Vitest, Supertest, `mongodb-memory-server`, `socket.io-client` | **GitHub Actions** (Free) |
+| **Frontend + Email Relay** | React 18, Vite, Tailwind CSS, `@xyflow/react`, Zustand, Vercel Node 22 Function | **Vercel Hobby** (`archboard-ai-theta.vercel.app`) |
+| **Backend + WebSockets** | Node.js, Express 4, Compression, Socket.io + Redis Pub/Sub, Zod, Pino | **Railway** (`archboard-api-production.up.railway.app`) |
+| **Database** | MongoDB Atlas M0 Sandbox (512 MB, bounded caps + TTL indexes) | **MongoDB Atlas Free Forever** |
+| **Short-Lived Services** | **Redis 8.2** (`ioredis` IPv6 dual-stack: OTP TTL, quotas, rate limits, hot cache, JWT revocation, WS Pub/Sub) | **Railway Redis** (automatic memory fallback locally) |
+| **Email Auth (OTP)** | Nodemailer over authenticated Vercel HTTPS Relay → `smtp.gmail.com:465` | **Gmail Free App Password** |
+| **Generative AI** | `@google/genai` (`gemini-3.5-flash-lite` / `gemini-3-flash-preview`) | **Google AI Studio Free Tier** |
+| **CI / Automated Tests** | Vitest, Supertest, `mongodb-memory-server`, `socket.io-client` | **GitHub Actions** (Free) |
 
 ---
 
@@ -39,74 +52,23 @@
 - [04 — Anti-Hallucination & Spec Compliance Protocol](./docs/04-anti-hallucination-and-spec-compliance-protocol.md)
 - [05 — Memory Update & Recall](./docs/05-memory-update-and-recall.md)
 - [06 — UI/UX Design System](./docs/06-ui-ux-design-system.md)
+- [07 — Resume Showcase & Deployment Checklist](./docs/07-resume-and-deployment-checklist.md)
 
 ---
 
 ## Local Quickstart
 
-### 1. Install All Workspaces
 ```bash
+# 1. Install all npm workspaces (shared, server, client)
 npm install
-```
 
-### 2A. Zero-Config Instant Local Mode (No Atlas Account Needed Yet)
-Runs Express + Socket.io on `http://localhost:5000` backed by local in-memory MongoDB (`mongodb-memory-server`) and Vite on `http://localhost:5173`:
-```bash
-# Terminal 1
+# 2. Zero-config local dev (uses in-memory MongoDB + in-memory Redis fallback)
 npm run dev:memory --workspace=server
-
-# Terminal 2
 npm run dev:client
-```
 
-### 2B. Full Mode with MongoDB Atlas M0 + Google Gemini Free API Key
-1. Copy `server/.env.example` → `server/.env` and fill in `MONGO_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `GEMINI_API_KEY` (get a free key from Google AI Studio).
-2. Copy `client/.env.example` → `client/.env`.
-3. Run both servers:
-```bash
-npm run dev:server
-npm run dev:client
-```
-
-### 3. Run All Automated Tests & Production Build
-```bash
+# 3. Run full automated test suites & production client build
 npm run test:shared
 npm run test:server
 npm run test:client
 npm run build:client
 ```
-
----
-
-## Free Cloud Deployment Guide (Vercel + Railway / Render + Atlas + Upstash Redis)
-
-### 1. Database — MongoDB Atlas M0 (Free Forever)
-1. Create a free M0 Sandbox cluster in MongoDB Atlas.
-2. Create a database user and allowlist backend egress (`0.0.0.0/0` for dynamic cloud IPs).
-3. Copy the SRV connection string into `MONGO_URI`.
-
-### 2. Redis for Short-Lived Services (OTP, Quotas, Hot Cache)
-- **Option A — Upstash Redis (100% Free Forever, 500k cmds/mo):** Create a free Redis database at Upstash and copy its `rediss://...` URL into `REDIS_URL`.
-- **Option B — Railway Redis:** Add the Redis service inside your Railway project and reference `REDIS_URL=${{Redis.REDIS_URL}}`.
-
-### 3. Backend — Option A: Railway (`railway.json` Included)
-1. Push this repo to GitHub and create a new Railway project from your GitHub repo.
-2. Railway automatically reads [`railway.json`](./railway.json) (`npm install` → `npm run start --workspace=server`, healthcheck `/api/health`).
-3. Set Variables: `NODE_ENV=production`, `COOKIE_SECURE=true`, `MONGO_URI`, `REDIS_URL`, `ADMIN_EMAIL=suryachandra2362000@gmail.com`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASS`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `GEMINI_API_KEY`, `CLIENT_URL=https://<your-vercel-app>.vercel.app`.
-
-### 3. Backend — Option B: Render Free Web Service (100% Free Forever, Zero Credit Card)
-- **Root Directory:** `.` (repo root)
-- **Build Command:** `npm install`
-- **Start Command:** `npm run start --workspace=server`
-- **Health Check Path:** `/api/health`
-- **Environment Variables:** Same variables as Railway above (pair with free Upstash `REDIS_URL`).
-
-### 4. Frontend — Vercel Hobby (Free Forever)
-- **Root Directory:** `.` (repo root)
-- **Install Command:** `npm install`
-- **Build Command:** `npm run build --workspace=client`
-- **Output Directory:** `client/dist`
-- **Environment Variable:** `VITE_API_URL=https://<your-railway-or-render-url>`
-
-### 5. Admin Login (`suryachandra2362000@gmail.com`)
-- Register with `suryachandra2362000@gmail.com` **or** sign in via the **EMAIL OTP** tab on `/auth`—the backend automatically grants **`role: "admin"`** and unlocks the **`/admin`** User & Quota Management Console.

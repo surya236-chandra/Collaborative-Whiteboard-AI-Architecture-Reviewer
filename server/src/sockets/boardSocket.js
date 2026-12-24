@@ -1,4 +1,5 @@
 import { Server } from "socket.io";
+import { createAdapter } from "@socket.io/redis-adapter";
 import { nanoid } from "nanoid";
 import {
   CanvasDeltaSchema,
@@ -15,6 +16,7 @@ import { getEnv } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import { Board } from "../models/Board.js";
 import { resolveBoardRole } from "../middleware/boardRbacMiddleware.js";
+import { redisService } from "../services/redisService.js";
 import { socketAuthMiddleware } from "./socketAuth.js";
 
 function createSlidingWindowCounter(maxEvents, windowMs) {
@@ -125,6 +127,29 @@ export function attachSockets(httpServer, expressApp) {
 
   if (expressApp) {
     expressApp.set("io", io);
+  }
+
+  let redisPubSubActive = false;
+  if (redisService.mode === "redis" && redisService.client) {
+    try {
+      const pubClient = redisService.client.duplicate();
+      const subClient = redisService.client.duplicate();
+      pubClient.on("error", (err) => logger.warn({ err: err.message }, "Socket Redis pub error"));
+      subClient.on("error", (err) => logger.warn({ err: err.message }, "Socket Redis sub error"));
+      Promise.all([pubClient.connect(), subClient.connect()])
+        .then(() => {
+          io.adapter(createAdapter(pubClient, subClient));
+          redisPubSubActive = true;
+          logger.info("Socket.io horizontal Redis Pub/Sub adapter attached");
+        })
+        .catch((err) => {
+          logger.warn({ err: err.message }, "Socket.io Redis adapter fallback to single-node memory");
+          pubClient.disconnect();
+          subClient.disconnect();
+        });
+    } catch (err) {
+      logger.warn({ err: err.message }, "Socket.io Redis adapter initialization skipped");
+    }
   }
 
   io.use(socketAuthMiddleware);
@@ -442,6 +467,12 @@ export function attachSockets(httpServer, expressApp) {
       state.dirty = false;
     }
   };
+
+  io.getRealtimeStats = () => ({
+    activeRooms: rooms.size,
+    activeSockets: io.engine?.clientsCount || 0,
+    redisPubSubActive
+  });
 
   return io;
 }

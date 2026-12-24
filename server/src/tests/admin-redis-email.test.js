@@ -174,4 +174,67 @@ describe("Admin Role (suryachandra2362000@gmail.com), Email OTP Auth & Per-User 
     expect(afterLogout.status).toBe(401);
     expect(afterLogout.body.error.code).toBe("TOKEN_REVOKED");
   });
+
+  it("exposes OpenAPI 3.1 docs, liveness/readiness probes, admin-only Prometheus /api/metrics, and 30-day AuditLog trail", async () => {
+    const app = createApp();
+    const adminReg = await request(app).post("/api/auth/register").send({
+      name: "Surya Admin",
+      email: ADMIN_EMAIL,
+      password: "AdminStrongPassword123!"
+    });
+    const userReg = await request(app).post("/api/auth/register").send({
+      name: "Audit Target",
+      email: "audit-target@example.com",
+      password: "UserStrongPassword123!"
+    });
+
+    // Public OpenAPI 3.1 JSON & Scalar HTML docs
+    const specRes = await request(app).get("/api/openapi.json");
+    expect(specRes.status).toBe(200);
+    expect(specRes.body.openapi).toBe("3.1.0");
+    expect(specRes.body.paths["/api/ai/review"]).toBeTruthy();
+
+    const docsHtml = await request(app).get("/api/docs");
+    expect(docsHtml.status).toBe(200);
+    expect(docsHtml.text).toContain("/api/openapi.json");
+
+    // Kubernetes-style liveness & readiness probes
+    await request(app).get("/api/health/live").expect(200);
+    const readyRes = await request(app).get("/api/health/ready").expect(200);
+    expect(readyRes.body.status).toBe("ready");
+
+    // Standard users blocked from /api/metrics; Admin receives Prometheus exposition format
+    await request(app)
+      .get("/api/metrics")
+      .set("Authorization", `Bearer ${userReg.body.accessToken}`)
+      .expect(403);
+
+    const metricsRes = await request(app)
+      .get("/api/metrics")
+      .set("Authorization", `Bearer ${adminReg.body.accessToken}`)
+      .expect(200);
+    expect(metricsRes.text).toContain("archboard_http_requests_total");
+    expect(metricsRes.text).toContain("archboard_http_latency_ms");
+
+    // Admin quota change writes an immutable AuditLog event viewable via /api/admin/audit-logs
+    await request(app)
+      .patch(`/api/admin/users/${userReg.body.user.id}/quota`)
+      .set("Authorization", `Bearer ${adminReg.body.accessToken}`)
+      .send({ maxBoards: 40 })
+      .expect(200);
+
+    const auditRes = await request(app)
+      .get("/api/admin/audit-logs")
+      .set("Authorization", `Bearer ${adminReg.body.accessToken}`)
+      .expect(200);
+    expect(auditRes.body.logs.some((l) => l.action === "ADMIN_QUOTA_UPDATED")).toBe(true);
+
+    // Admin overview includes live SRE telemetry
+    const ovRes = await request(app)
+      .get("/api/admin/overview")
+      .set("Authorization", `Bearer ${adminReg.body.accessToken}`)
+      .expect(200);
+    expect(typeof ovRes.body.overview.sre.latencyP95Ms).toBe("number");
+    expect(typeof ovRes.body.overview.sre.heapUsedMb).toBe("number");
+  });
 });

@@ -2,12 +2,15 @@ import { User } from "../models/User.js";
 import { Board } from "../models/Board.js";
 import { BoardSnapshot } from "../models/BoardSnapshot.js";
 import { Review } from "../models/Review.js";
+import { AuditLog } from "../models/AuditLog.js";
 import { getEnv } from "../config/env.js";
 import { isDbConnected } from "../config/db.js";
 import { redisService } from "../services/redisService.js";
+import { metricsService } from "../services/metricsService.js";
+import { recordAuditEvent } from "../services/auditService.js";
 import { AppError } from "../middleware/errorHandler.js";
 
-export async function getAdminOverview(_req, res, next) {
+export async function getAdminOverview(req, res, next) {
   try {
     const [totalUsers, verifiedUsers, demoUsers, suspendedUsers, totalBoards, totalReviews] =
       await Promise.all([
@@ -20,6 +23,15 @@ export async function getAdminOverview(_req, res, next) {
       ]);
 
     const env = getEnv();
+    const relayReady = Boolean(env.EMAIL_RELAY_URL && env.EMAIL_RELAY_SECRET);
+    const smtpReady = Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
+    const io = req.app.get("io");
+    const realtime = io?.getRealtimeStats?.() || {
+      activeRooms: 0,
+      activeSockets: 0,
+      redisPubSubActive: false
+    };
+
     return res.status(200).json({
       overview: {
         totalUsers,
@@ -31,9 +43,11 @@ export async function getAdminOverview(_req, res, next) {
         adminEmail: env.ADMIN_EMAIL,
         dbConnected: isDbConnected(),
         redis: redisService.getStatus(),
-        emailConfigured: Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS),
+        emailConfigured: relayReady || smtpReady,
+        emailTransport: relayReady ? "https-relay" : smtpReady ? "smtp" : "dev-console",
         aiConfigured: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.length > 10),
-        uptimeSeconds: Math.floor(process.uptime())
+        uptimeSeconds: Math.floor(process.uptime()),
+        sre: metricsService.getSnapshot(realtime)
       }
     });
   } catch (err) {
@@ -101,6 +115,17 @@ export async function updateUserQuota(req, res, next) {
     };
     await user.save();
 
+    await recordAuditEvent({
+      action: "ADMIN_QUOTA_UPDATED",
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      targetType: "user",
+      targetId: user._id.toString(),
+      summary: `Updated quota for ${user.email} (boards=${user.quota.maxBoards}, reviews/hr=${user.quota.maxAiReviewsPerHour})`,
+      metadata: user.quota,
+      ip: req.ip
+    });
+
     return res.status(200).json({ user: user.toSafeJSON() });
   } catch (err) {
     return next(err);
@@ -137,6 +162,18 @@ export async function updateUserStatus(req, res, next) {
     }
 
     await user.save();
+
+    await recordAuditEvent({
+      action: "ADMIN_STATUS_UPDATED",
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      targetType: "user",
+      targetId: user._id.toString(),
+      summary: `Updated account status for ${user.email} (role=${user.role}, verified=${user.isEmailVerified}, suspended=${user.isSuspended})`,
+      metadata: req.body,
+      ip: req.ip
+    });
+
     return res.status(200).json({ user: user.toSafeJSON() });
   } catch (err) {
     return next(err);
@@ -169,6 +206,16 @@ export async function deleteUserAccount(req, res, next) {
       User.deleteOne({ _id: userId })
     ]);
 
+    await recordAuditEvent({
+      action: "ADMIN_USER_DELETED",
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      targetType: "user",
+      targetId: userId,
+      summary: `Deleted user ${user.email} and ${boardIds.length} owned board(s)`,
+      ip: req.ip
+    });
+
     return res.status(200).json({ message: "User and owned workspace resources deleted" });
   } catch (err) {
     return next(err);
@@ -197,6 +244,26 @@ export async function listAllBoards(_req, res, next) {
         isPublicReadOnly: Boolean(b.isPublicReadOnly),
         lastReviewScore: b.lastReviewScore,
         updatedAt: b.updatedAt
+      }))
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function listAuditLogs(_req, res, next) {
+  try {
+    const logs = await AuditLog.find({}).sort({ createdAt: -1 }).limit(100).lean();
+    return res.status(200).json({
+      logs: logs.map((l) => ({
+        id: l._id.toString(),
+        action: l.action,
+        actorEmail: l.actorEmail,
+        targetType: l.targetType,
+        targetId: l.targetId,
+        summary: l.summary,
+        ip: l.ip,
+        createdAt: l.createdAt
       }))
     });
   } catch (err) {

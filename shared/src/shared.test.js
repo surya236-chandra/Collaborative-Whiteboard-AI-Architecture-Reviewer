@@ -7,7 +7,10 @@ import {
   analyzeGraph,
   canonicalizeGraphForHash,
   containsUnsafeMongoKeys,
+  estimateArchitectureCapacity,
+  exportGraphToDockerCompose,
   exportGraphToMermaid,
+  exportGraphToTerraform,
   sortNodesZonesFirst
 } from "./index.js";
 
@@ -95,5 +98,25 @@ describe("@archboard/shared deterministic linter & contracts", () => {
     expect(mmd).toContain("flowchart LR");
     expect(mmd).not.toContain("<script>");
     expect(mmd).not.toContain(";drop");
+  });
+
+  it("exports runnable docker-compose.yml, starter Terraform HCL, and deterministic capacity estimates", () => {
+    const tpl = STARTER_TEMPLATES["mern-ecommerce"];
+    const compose = exportGraphToDockerCompose({ title: tpl.title, nodes: tpl.nodes, edges: tpl.edges });
+    expect(compose).toContain("services:");
+    expect(compose).toContain("redis:7-alpine");
+    expect(compose).toContain("depends_on:");
+    expect(compose).toContain("archboard_net:");
+
+    const tf = exportGraphToTerraform({ title: tpl.title, nodes: tpl.nodes });
+    expect(tf).toContain('resource "aws_vpc" "main"');
+    expect(tf).toContain('resource "aws_elasticache_cluster"');
+
+    const lowScale = estimateArchitectureCapacity({ nodes: tpl.nodes, edges: tpl.edges, dau: 1000 });
+    const highScale = estimateArchitectureCapacity({ nodes: tpl.nodes, edges: tpl.edges, dau: 1000000 });
+    expect(lowScale.fitsFreeTier).toBe(true);
+    expect(highScale.peakRps).toBeGreaterThan(lowScale.peakRps);
+    expect(highScale.totalManagedUsd).toBeGreaterThan(lowScale.totalManagedUsd);
+    expect(highScale.p95LatencyMs).toBeGreaterThan(0);
   });
 });

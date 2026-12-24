@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
+  Activity,
   ArrowLeft,
   Ban,
+  BookOpen,
   CheckCircle2,
   Database,
   ExternalLink,
+  FileClock,
   Loader2,
   Moon,
   Save,
@@ -15,7 +18,7 @@ import {
   Trash2,
   Users
 } from "lucide-react";
-import { api } from "../services/api.js";
+import { API_BASE_URL, api } from "../services/api.js";
 import { useAuthStore } from "../store/useAuthStore.js";
 
 export function AdminPage() {
@@ -24,10 +27,11 @@ export function AdminPage() {
   const theme = useAuthStore((s) => s.theme);
   const toggleTheme = useAuthStore((s) => s.toggleTheme);
 
-  const [tab, setTab] = useState("users"); // users | boards
+  const [tab, setTab] = useState("users"); // users | boards | audit
   const [overview, setOverview] = useState(null);
   const [users, setUsers] = useState([]);
   const [boards, setBoards] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
   const [search, setSearch] = useState("");
   const [draftQuotas, setDraftQuotas] = useState({});
   const [loading, setLoading] = useState(true);
@@ -44,15 +48,17 @@ export function AdminPage() {
     setLoading(true);
     setError("");
     try {
-      const [ovRes, usersRes, boardsRes] = await Promise.all([
+      const [ovRes, usersRes, boardsRes, auditRes] = await Promise.all([
         api.get("/api/admin/overview"),
         api.get(`/api/admin/users${q ? `?q=${encodeURIComponent(q)}` : ""}`),
-        api.get("/api/admin/boards")
+        api.get("/api/admin/boards"),
+        api.get("/api/admin/audit-logs")
       ]);
       setOverview(ovRes.data.overview);
       const userList = usersRes.data.users || [];
       setUsers(userList);
       setBoards(boardsRes.data.boards || []);
+      setAuditLogs(auditRes.data.logs || []);
 
       const initDrafts = {};
       for (const u of userList) {
@@ -163,7 +169,16 @@ export function AdminPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="hidden font-mono text-[11px] font-medium text-sea sm:inline">
+            <a
+              href={`${API_BASE_URL}/api/docs`}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden items-center gap-1.5 rounded-[2px] border border-sea/60 bg-sea/10 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-wider text-sea transition hover:bg-sea hover:text-white dark:hover:text-[#041319] sm:inline-flex"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>API DOCS</span>
+            </a>
+            <span className="hidden font-mono text-[11px] font-medium text-sea md:inline">
               {user.email}
             </span>
             <button
@@ -201,31 +216,61 @@ export function AdminPage() {
 
         {/* KPI Cards */}
         {overview && (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {[
-              { label: "TOTAL USERS", value: overview.totalUsers, sub: `${overview.verifiedUsers} verified · ${overview.demoUsers} demo` },
-              { label: "TOTAL BOARDS", value: overview.totalBoards, sub: "MongoDB Atlas M0" },
-              { label: "AI REVIEWS", value: overview.totalReviews, sub: overview.aiConfigured ? "Gemini Live" : "Static Fallback" },
-              { label: "REDIS SERVICE", value: overview.redis?.mode === "redis" ? "REDIS" : "MEM-TTL", sub: overview.redis?.connected ? "Connected ●" : "Offline" },
-              { label: "EMAIL SMTP", value: overview.emailConfigured ? "SMTP" : "DEV LOG", sub: overview.adminEmail }
-            ].map((k) => (
-              <div
-                key={k.label}
-                className="atelier-panel rounded-[2px] p-4"
-              >
-                <div className="font-mono text-[10px] font-semibold tracking-[0.18em] text-sea">
-                  {k.label}
+          <>
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {[
+                { label: "TOTAL USERS", value: overview.totalUsers, sub: `${overview.verifiedUsers} verified · ${overview.demoUsers} demo` },
+                { label: "TOTAL BOARDS", value: overview.totalBoards, sub: "MongoDB Atlas M0" },
+                { label: "AI REVIEWS", value: overview.totalReviews, sub: overview.aiConfigured ? "Gemini 3.5 Live" : "Static Fallback" },
+                { label: "REDIS SERVICE", value: overview.redis?.mode === "redis" ? "REDIS" : "MEM-TTL", sub: overview.sre?.realtime?.redisPubSubActive ? "Pub/Sub + Cache ●" : overview.redis?.connected ? "Connected ●" : "Offline" },
+                {
+                  label: "EMAIL DELIVERY",
+                  value:
+                    overview.emailTransport === "https-relay"
+                      ? "HTTPS RELAY"
+                      : overview.emailConfigured
+                        ? "SMTP"
+                        : "DEV LOG",
+                  sub: overview.adminEmail
+                }
+              ].map((k) => (
+                <div
+                  key={k.label}
+                  className="atelier-panel rounded-[2px] p-4"
+                >
+                  <div className="font-mono text-[10px] font-semibold tracking-[0.18em] text-sea">
+                    {k.label}
+                  </div>
+                  <div className="mt-2 font-serif text-3xl text-ink">{k.value}</div>
+                  <div className="mt-1 truncate font-mono text-[10px] text-muted">{k.sub}</div>
                 </div>
-                <div className="mt-2 font-serif text-3xl text-ink">{k.value}</div>
-                <div className="mt-1 truncate font-mono text-[10px] text-muted">{k.sub}</div>
+              ))}
+            </div>
+
+            {/* Live SRE Observability Strip */}
+            {overview.sre && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-[var(--border-strong)] bg-surface px-4 py-2.5 font-mono text-[11px]">
+                <div className="flex items-center gap-2 font-semibold text-sea">
+                  <Activity className="h-3.5 w-3.5 text-vermilion" />
+                  <span>LIVE SRE TELEMETRY</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-ink">
+                  <span>REQ: <strong>{overview.sre.httpRequestsTotal}</strong></span>
+                  <span>p50: <strong>{overview.sre.latencyP50Ms}ms</strong></span>
+                  <span>p95: <strong>{overview.sre.latencyP95Ms}ms</strong></span>
+                  <span>ERR: <strong>{overview.sre.errorRatePct}%</strong></span>
+                  <span>AI CACHE HIT: <strong className="text-sea">{overview.sre.aiCacheHitRatioPct}%</strong></span>
+                  <span>WS ROOMS: <strong>{overview.sre.realtime?.activeRooms || 0}</strong></span>
+                  <span>HEAP: <strong>{overview.sre.heapUsedMb} MB</strong></span>
+                </div>
               </div>
-            ))}
-          </div>
+            )}
+          </>
         )}
 
         {/* Tabs + Search */}
         <div className="mt-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setTab("users")}
@@ -249,6 +294,18 @@ export function AdminPage() {
             >
               <Database className="h-3.5 w-3.5" />
               <span>ALL BOARDS ({boards.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("audit")}
+              className={`inline-flex items-center gap-2 rounded-[2px] border px-4 py-2 font-mono text-[11px] font-semibold tracking-[0.16em] ${
+                tab === "audit"
+                  ? "border-sea bg-sea/15 text-ink"
+                  : "border-[var(--border-strong)] bg-surface text-muted hover:text-ink"
+              }`}
+            >
+              <FileClock className="h-3.5 w-3.5" />
+              <span>AUDIT TRAIL ({auditLogs.length})</span>
             </button>
           </div>
 
@@ -442,7 +499,7 @@ export function AdminPage() {
               </tbody>
             </table>
           </div>
-        ) : (
+        ) : tab === "boards" ? (
           <div className="mt-6 overflow-x-auto border border-[var(--border-strong)] bg-surface">
             <table className="w-full min-w-[720px] border-collapse text-left text-xs">
               <thead>
@@ -485,6 +542,52 @@ export function AdminPage() {
                     </td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="mt-6 overflow-x-auto border border-[var(--border-strong)] bg-surface">
+            <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-strong)] font-mono text-[10px] tracking-[0.16em] text-muted">
+                  <th className="p-3.5">TIMESTAMP</th>
+                  <th className="p-3.5">ACTION</th>
+                  <th className="p-3.5">ACTOR</th>
+                  <th className="p-3.5">DETAILS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="p-8 text-center font-mono text-xs text-muted">
+                      No governance or security audit events recorded yet (30-day automatic TTL).
+                    </td>
+                  </tr>
+                ) : (
+                  auditLogs.map((log) => (
+                    <tr
+                      key={log.id}
+                      className="border-b border-[var(--border-hairline)] hover:bg-[var(--bg-elevated)]"
+                    >
+                      <td className="whitespace-nowrap p-3.5 font-mono text-[10px] text-muted">
+                        {new Date(log.createdAt).toLocaleString()}
+                      </td>
+                      <td className="p-3.5">
+                        <span
+                          className={`rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                            log.action.startsWith("SECURITY")
+                              ? "bg-vermilion/20 text-vermilion"
+                              : "bg-sea/15 text-sea"
+                          }`}
+                        >
+                          {log.action}
+                        </span>
+                      </td>
+                      <td className="p-3.5 font-mono text-[11px] text-ink">{log.actorEmail}</td>
+                      <td className="p-3.5 text-xs text-ink">{log.summary}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
