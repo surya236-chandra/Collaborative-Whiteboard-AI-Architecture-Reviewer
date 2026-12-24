@@ -142,7 +142,7 @@ describe("Phase 4 AI Pipeline, Anti-Hallucination, Cache, Fallbacks & Limits", (
         focusMode: "general"
       });
     expect(res1.status).toBe(200);
-    expect(res1.body.review.provider).toBe("gemini-2.5-flash-lite");
+    expect(res1.body.review.provider).toBe("gemini-3-flash-preview");
 
     // TC-AI-06: both Gemini models throw 503 -> deterministic static-fallback succeeds with 200
     const outageMock = vi.fn().mockRejectedValue(new Error("503 UNAVAILABLE"));

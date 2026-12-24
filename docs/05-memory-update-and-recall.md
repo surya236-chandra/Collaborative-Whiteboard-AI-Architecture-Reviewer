@@ -69,7 +69,7 @@ At the start of **every new coding session**, perform this 60-second recall sequ
 | `PIT-05` | **React Flow Parent Zone Ordering** | In `@xyflow/react`, parent `zone` nodes MUST appear **before** their child nodes in the `nodes[]` array, otherwise child coordinates break. Sort `zone` nodes first in both `patchApplier.js` and `Board` normalization. |
 | `PIT-06` | **Socket.io CORS Mismatch** | Pass the exact same `CLIENT_URL` allowlist to both Express `cors()` and `new Server(httpServer, { cors: { origin: allowedOrigins, credentials: true } })`. |
 | `PIT-07` | **Railway Private Redis IPv6 DNS (`ENOTFOUND redis.railway.internal`)** | Railway private service hostnames (`*.railway.internal`) resolve over IPv6, whereas `ioredis` defaults to IPv4 (`family: 4`). Always pass `family: 0` to `new Redis(url, { family: 0, ... })` for dual-stack IPv4/IPv6 compatibility across Railway Redis and Upstash. |
-| `PIT-08` | **Vertex AI Express Mode (`AQ.*`) vs AI Studio (`AIza*`) Keys in `@google/genai`** | Vertex AI Express Mode API keys begin with `AQ.` and require `new GoogleGenAI({ vertexai: true, apiKey })`, whereas standard Gemini Developer API keys (`AIza*`) use `new GoogleGenAI({ apiKey })`. Auto-detecting the `AQ.` prefix in `geminiService.js` ensures both work seamlessly. |
+| `PIT-08` | **2026 Gemini AI Studio Model Deprecation (`gemini-2.5-flash` → `gemini-3.5-flash-lite` / `gemini-3-flash-preview`)** | New Google AI Studio free keys (`AQ.*`) authenticate directly via `new GoogleGenAI({ apiKey })` (Gemini Developer API, not `vertexai: true`) and reject deprecated `gemini-2.5-flash` with `404`. Default to `gemini-3.5-flash-lite` (primary) and `gemini-3-flash-preview` (fallback), keeping `static-fallback` as tier 3. |
 
 ---
 

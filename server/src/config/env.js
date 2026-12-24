@@ -29,8 +29,8 @@ const EnvSchema = z.object({
   JWT_ACCESS_EXPIRES: z.string().default("15m"),
   JWT_REFRESH_EXPIRES: z.string().default("7d"),
   GEMINI_API_KEY: z.string().optional().default(""),
-  GEMINI_PRIMARY_MODEL: z.string().default("gemini-2.5-flash"),
-  GEMINI_FALLBACK_MODEL: z.string().default("gemini-2.5-flash-lite"),
+  GEMINI_PRIMARY_MODEL: z.string().default("gemini-3.5-flash-lite"),
+  GEMINI_FALLBACK_MODEL: z.string().default("gemini-3-flash-preview"),
   CLIENT_URL: z.string().default("http://localhost:5173"),
   COOKIE_SECURE: z
     .union([z.boolean(), z.string()])
@@ -61,8 +61,8 @@ export function getEnv() {
     JWT_ACCESS_EXPIRES: process.env.JWT_ACCESS_EXPIRES || "15m",
     JWT_REFRESH_EXPIRES: process.env.JWT_REFRESH_EXPIRES || "7d",
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
-    GEMINI_PRIMARY_MODEL: process.env.GEMINI_PRIMARY_MODEL || "gemini-2.5-flash",
-    GEMINI_FALLBACK_MODEL: process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash-lite",
+    GEMINI_PRIMARY_MODEL: process.env.GEMINI_PRIMARY_MODEL || "gemini-3.5-flash-lite",
+    GEMINI_FALLBACK_MODEL: process.env.GEMINI_FALLBACK_MODEL || "gemini-3-flash-preview",
     CLIENT_URL: process.env.CLIENT_URL || "http://localhost:5173",
     COOKIE_SECURE: process.env.COOKIE_SECURE ?? (process.env.NODE_ENV === "production")
   };

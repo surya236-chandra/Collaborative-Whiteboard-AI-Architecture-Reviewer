@@ -11,6 +11,11 @@ export async function setupTestDB() {
 
   process.env.NODE_ENV = "test";
   process.env.MONGO_URI = uri;
+  process.env.REDIS_URL = "";
+  process.env.GEMINI_API_KEY = "";
+  process.env.SMTP_HOST = "";
+  process.env.SMTP_USER = "";
+  process.env.SMTP_PASS = "";
   process.env.JWT_ACCESS_SECRET = "test_access_secret_key_with_more_than_32_characters_12345";
   process.env.JWT_REFRESH_SECRET = "test_refresh_secret_key_with_more_than_32_characters_67890";
   process.env.CLIENT_URL = "http://localhost:5173";

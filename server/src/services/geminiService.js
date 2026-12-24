@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { NODE_TYPES, serializeGraphForAI } from "@archboard/shared";
+import { AI_PROVIDERS, NODE_TYPES, serializeGraphForAI } from "@archboard/shared";
 import { getEnv } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import {
@@ -18,12 +18,12 @@ function extractJsonText(rawText = "") {
 
 function createGeminiClient(apiKey) {
   if (!apiKey || apiKey.trim().length <= 10) return null;
-  const trimmed = apiKey.trim();
-  // Support both Vertex AI Express Mode API keys ("AQ....") and AI Studio keys ("AIza...")
-  if (trimmed.startsWith("AQ.")) {
-    return new GoogleGenAI({ vertexai: true, apiKey: trimmed });
-  }
-  return new GoogleGenAI({ apiKey: trimmed });
+  // Works with both current AI Studio ("AQ....") and legacy ("AIza...") Gemini Developer API keys
+  return new GoogleGenAI({ apiKey: apiKey.trim() });
+}
+
+function normalizeProviderName(model) {
+  return AI_PROVIDERS.includes(model) ? model : "gemini-3.5-flash-lite";
 }
 
 export function buildStaticFallbackReview({ boardTitle, nodes, edges, analysis, focusMode }) {
@@ -227,9 +227,7 @@ export async function runArchitectureReview({
     try {
       const raw = await invokeGeminiJson({ aiClient, model, systemInstruction, userPrompt });
       const grounded = validateAndGroundReview(raw, { nodes, edges, analysis });
-      const provider =
-        model === "gemini-2.5-flash-lite" ? "gemini-2.5-flash-lite" : "gemini-2.5-flash";
-      return { provider, review: grounded };
+      return { provider: normalizeProviderName(model), review: grounded };
     } catch (err) {
       logger.warn({ err: err.message, model }, "Gemini review attempt failed; trying next fallback");
     }
@@ -260,9 +258,7 @@ export async function generateArchitectureFromPrompt({ prompt, aiClientOverride 
     try {
       const raw = await invokeGeminiJson({ aiClient, model, systemInstruction, userPrompt });
       const validated = validateGeneratedGraph(raw);
-      const provider =
-        model === "gemini-2.5-flash-lite" ? "gemini-2.5-flash-lite" : "gemini-2.5-flash";
-      return { provider, ...validated };
+      return { provider: normalizeProviderName(model), ...validated };
     } catch (err) {
       logger.warn({ err: err.message, model }, "Gemini generate attempt failed; trying fallback");
     }

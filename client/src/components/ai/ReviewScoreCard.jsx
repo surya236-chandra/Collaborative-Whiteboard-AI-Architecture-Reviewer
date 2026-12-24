@@ -16,9 +16,9 @@ export function ReviewScoreCard({ review, scoreHistory = [] }) {
   const providerLabel =
     review.provider === "static-fallback"
       ? "STATIC LINTER FALLBACK"
-      : review.provider === "gemini-2.5-flash-lite"
-        ? "GEMINI 2.5 FLASH-LITE"
-        : "GEMINI 2.5 FLASH";
+      : String(review.provider || "gemini-3.5-flash-lite")
+          .replace(/-/g, " ")
+          .toUpperCase();
 
   // Build SVG sparkline points
   const points = scoreHistory.slice(-8);
