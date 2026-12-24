@@ -18,7 +18,10 @@
     "test:client": "npm run test --workspace=client",
     "test": "npm run test:shared && npm run test:server && npm run test:client"
   },
+  "dependencies": {
+    "nodemailer": "^6.9.16"
+  },
   "engines": {
-    "node": ">=18.18.0"
+    "node": ">=20.0.0"
   }
 }

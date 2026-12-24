@@ -14,6 +14,9 @@ function getTransporter() {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
       secure: env.SMTP_SECURE,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
       auth: {
         user: env.SMTP_USER,
         pass: env.SMTP_PASS
@@ -52,19 +55,55 @@ export async function sendOtpEmail({ to, code, purpose = "verify" }) {
     </div>
   `;
 
-  const smtp = getTransporter();
-  if (!smtp) {
-    // Free local / unconfigured SMTP fallback: log cleanly so dev/test never blocks
-    logger.info({ to, purpose, devOtpCode: code }, "SMTP not configured — Email OTP logged for dev");
-    return { delivered: false, mode: "dev-console", devCode: env.NODE_ENV !== "production" ? code : undefined };
+  // Priority 1: HTTPS Email Relay (works on Railway Free/Hobby where outbound SMTP ports are blocked)
+  if (env.EMAIL_RELAY_URL && env.EMAIL_RELAY_SECRET) {
+    try {
+      const resp = await fetch(env.EMAIL_RELAY_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${env.EMAIL_RELAY_SECRET}`
+        },
+        body: JSON.stringify({ to, subject, text, html }),
+        signal: AbortSignal.timeout(12000)
+      });
+      if (resp.ok) {
+        return { delivered: true, mode: "https-relay" };
+      }
+      const errText = await resp.text().catch(() => "");
+      logger.warn(
+        { status: resp.status, errText: errText.slice(0, 200), to },
+        "HTTPS email relay returned non-2xx"
+      );
+      return { delivered: false, mode: "relay-error" };
+    } catch (err) {
+      logger.warn({ err: err.message, to }, "HTTPS email relay request failed");
+      return { delivered: false, mode: "relay-error" };
+    }
   }
 
-  await smtp.sendMail({
-    from: env.SMTP_FROM,
-    to,
-    subject,
-    text,
-    html
-  });
-  return { delivered: true, mode: "smtp" };
+  // Priority 2: Direct SMTP (local dev or hosts with outbound SMTP enabled)
+  const smtp = getTransporter();
+  if (!smtp) {
+    logger.info({ to, purpose, devOtpCode: code }, "SMTP not configured — Email OTP logged for dev");
+    return {
+      delivered: false,
+      mode: "dev-console",
+      devCode: env.NODE_ENV !== "production" ? code : undefined
+    };
+  }
+
+  try {
+    await smtp.sendMail({
+      from: env.SMTP_FROM,
+      to,
+      subject,
+      text,
+      html
+    });
+    return { delivered: true, mode: "smtp" };
+  } catch (err) {
+    logger.warn({ err: err.message, to }, "Direct SMTP send failed");
+    return { delivered: false, mode: "smtp-error" };
+  }
 }
