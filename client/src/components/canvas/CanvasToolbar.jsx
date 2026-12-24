@@ -4,10 +4,15 @@ import {
   CheckCircle2,
   Command,
   Download,
+  HelpCircle,
   History,
   LayoutGrid,
+  Magnet,
   Maximize2,
+  Play,
   Redo2,
+  Square,
+  Trash2,
   Undo2,
   Upload,
   ZoomIn,
@@ -15,8 +20,24 @@ import {
 } from "lucide-react";
 import { useBoardStore } from "../../store/useBoardStore.js";
 
+const SHORTCUTS = [
+  { keys: "Click Node", desc: "Open quick + Connect Next bar & Inspector" },
+  { keys: "Double-Click", desc: "Inline edit node label, tag, or wire" },
+  { keys: "Ctrl + K", desc: "Spotlight search & quick commands" },
+  { keys: "Ctrl + D", desc: "Duplicate selected component(s)" },
+  { keys: "Ctrl + A", desc: "Select all components" },
+  { keys: "Ctrl + Z / Y", desc: "40-step Undo & Redo" },
+  { keys: "Del / Backspace", desc: "Delete selected node or wire" },
+  { keys: "Ctrl + S", desc: "Save board revision immediately" }
+];
+
 export function CanvasToolbar({
   zoom,
+  snapEnabled = true,
+  onToggleSnap,
+  isSimulating = false,
+  onToggleSimulate,
+  onClearCanvas,
   onZoomIn,
   onZoomOut,
   onFitView,
@@ -32,6 +53,7 @@ export function CanvasToolbar({
   onImportJson
 }) {
   const canEdit = useBoardStore((s) => s.canEdit());
+  const hasNodes = useBoardStore((s) => s.nodes.length > 0);
   const canUndo = useBoardStore((s) => s.past.length > 0);
   const canRedo = useBoardStore((s) => s.future.length > 0);
   const undo = useBoardStore((s) => s.undo);
@@ -41,6 +63,8 @@ export function CanvasToolbar({
 
   const [linterOpen, setLinterOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [toast, setToast] = useState("");
   const fileRef = useRef(null);
 
@@ -192,6 +216,34 @@ export function CanvasToolbar({
         }}
       />
 
+      {/* Keyboard Shortcuts & Quick Tips Popover */}
+      {helpOpen && (
+        <div className="atelier-panel mb-2.5 ml-auto w-80 max-w-[92vw] rounded-[2px] p-3.5">
+          <div className="mb-2 flex items-center justify-between border-b border-[var(--border-hairline)] pb-1.5">
+            <span className="font-mono text-[11px] font-semibold tracking-[0.14em] text-sea">
+              QUICK TIPS &amp; SHORTCUTS
+            </span>
+            <button
+              type="button"
+              onClick={() => setHelpOpen(false)}
+              className="font-mono text-[10px] font-semibold text-muted hover:text-ink"
+            >
+              CLOSE
+            </button>
+          </div>
+          <div className="space-y-1.5">
+            {SHORTCUTS.map((s) => (
+              <div key={s.keys} className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-muted">{s.desc}</span>
+                <kbd className="shrink-0 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-ink">
+                  {s.keys}
+                </kbd>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Main Bottom Floating Atelier Dock */}
       <div className="atelier-panel flex items-center gap-1 rounded-[2px] px-2 py-1.5">
         <button
@@ -218,11 +270,39 @@ export function CanvasToolbar({
         <button
           type="button"
           onClick={() => onAutoLayout("LR")}
-          disabled={!canEdit}
+          disabled={!canEdit || !hasNodes}
           title="Auto-Arrange Layout (Dagre)"
           className="rounded-[2px] p-2 text-muted transition hover:bg-[var(--bg-surface)] hover:text-sea disabled:opacity-35"
         >
           <LayoutGrid className="h-3.5 w-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleSimulate}
+          disabled={!hasNodes}
+          title={isSimulating ? "Stop Request-Flow Simulation" : "Simulate Live Request Traffic Flow"}
+          className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 font-mono text-[10px] font-semibold tracking-wider transition disabled:opacity-35 ${
+            isSimulating
+              ? "border-vermilion bg-vermilion/15 text-vermilion"
+              : "border-transparent text-muted hover:border-sea/50 hover:bg-sea/10 hover:text-sea"
+          }`}
+        >
+          {isSimulating ? <Square className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+          <span className="hidden md:inline">{isSimulating ? "STOP" : "SIMULATE"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleSnap}
+          title={snapEnabled ? "Snap-to-Grid: ON (click to toggle)" : "Snap-to-Grid: OFF"}
+          className={`rounded-[2px] p-2 transition ${
+            snapEnabled
+              ? "text-sea hover:bg-[var(--bg-surface)]"
+              : "text-muted hover:bg-[var(--bg-surface)] hover:text-ink"
+          }`}
+        >
+          <Magnet className="h-3.5 w-3.5" />
         </button>
 
         <button
@@ -271,6 +351,7 @@ export function CanvasToolbar({
           type="button"
           onClick={() => {
             setExportOpen(false);
+            setHelpOpen(false);
             setLinterOpen((v) => !v);
           }}
           className={`inline-flex items-center gap-1.5 rounded-[2px] border px-3 py-1 font-mono text-[11px] font-semibold tracking-wider transition ${
@@ -305,12 +386,52 @@ export function CanvasToolbar({
           type="button"
           onClick={() => {
             setLinterOpen(false);
+            setHelpOpen(false);
             setExportOpen((v) => !v);
           }}
           title="Export PNG / SVG / Mermaid / Markdown / JSON"
           className="rounded-[2px] p-2 text-muted transition hover:bg-[var(--bg-surface)] hover:text-sea"
         >
           <Download className="h-3.5 w-3.5" />
+        </button>
+
+        {canEdit && hasNodes && (
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirmClear) {
+                setConfirmClear(true);
+                window.setTimeout(() => setConfirmClear(false), 3000);
+                return;
+              }
+              setConfirmClear(false);
+              onClearCanvas?.();
+              flash("CANVAS CLEARED (CTRL+Z TO UNDO)");
+            }}
+            title={confirmClear ? "Click again to confirm Clear Canvas" : "Clear Canvas (Undoable)"}
+            className={`rounded-[2px] px-2 py-1.5 font-mono text-[10px] font-semibold transition ${
+              confirmClear
+                ? "bg-vermilion text-white"
+                : "text-muted hover:bg-vermilion/15 hover:text-vermilion"
+            }`}
+          >
+            {confirmClear ? "CLEAR?" : <Trash2 className="h-3.5 w-3.5" />}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setLinterOpen(false);
+            setExportOpen(false);
+            setHelpOpen((v) => !v);
+          }}
+          title="Shortcuts & Quick Tips"
+          className={`rounded-[2px] p-2 transition ${
+            helpOpen ? "text-sea" : "text-muted hover:bg-[var(--bg-surface)] hover:text-ink"
+          }`}
+        >
+          <HelpCircle className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>

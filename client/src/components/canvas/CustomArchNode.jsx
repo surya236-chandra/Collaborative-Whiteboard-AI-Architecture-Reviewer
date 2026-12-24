@@ -1,7 +1,8 @@
 import { memo, useState } from "react";
-import { Handle, Position } from "@xyflow/react";
+import { Handle, NodeToolbar, Position } from "@xyflow/react";
 import {
   AlertTriangle,
+  Copy,
   Cpu,
   Database,
   Globe,
@@ -9,12 +10,15 @@ import {
   Layers,
   MessageSquare,
   Network,
+  Pencil,
+  Plus,
   Server,
   Shield,
   Sparkles,
-  StickyNote
+  StickyNote,
+  Trash2
 } from "lucide-react";
-import { NODE_META } from "@archboard/shared";
+import { NODE_META, NODE_TYPES } from "@archboard/shared";
 import { useBoardStore } from "../../store/useBoardStore.js";
 import { useCollabStore } from "../../store/useCollabStore.js";
 
@@ -32,10 +36,48 @@ const ICON_MAP = {
   zone: Layers
 };
 
+export const NEXT_TIER_SUGGESTIONS = {
+  [NODE_TYPES.CLIENT]: [
+    { archType: NODE_TYPES.LOAD_BALANCER, label: "LB", edgeLabel: "HTTPS" },
+    { archType: NODE_TYPES.API_GATEWAY, label: "Gateway", edgeLabel: "HTTPS + JWT" },
+    { archType: NODE_TYPES.SERVER, label: "Server", edgeLabel: "REST" }
+  ],
+  [NODE_TYPES.LOAD_BALANCER]: [
+    { archType: NODE_TYPES.API_GATEWAY, label: "Gateway", edgeLabel: "Route" },
+    { archType: NODE_TYPES.SERVER, label: "Server", edgeLabel: "Round Robin" }
+  ],
+  [NODE_TYPES.API_GATEWAY]: [
+    { archType: NODE_TYPES.SERVER, label: "Server", edgeLabel: "Authorized" },
+    { archType: NODE_TYPES.CACHE, label: "Cache", edgeLabel: "Rate Limit" },
+    { archType: NODE_TYPES.EXTERNAL_API, label: "AI / API", edgeLabel: "Proxy" }
+  ],
+  [NODE_TYPES.SERVER]: [
+    { archType: NODE_TYPES.DATABASE, label: "DB", edgeLabel: "Query" },
+    { archType: NODE_TYPES.CACHE, label: "Cache", edgeLabel: "Read-Through" },
+    { archType: NODE_TYPES.QUEUE, label: "Queue", edgeLabel: "Publish" },
+    { archType: NODE_TYPES.EXTERNAL_API, label: "AI", edgeLabel: "API Call" }
+  ],
+  [NODE_TYPES.QUEUE]: [
+    { archType: NODE_TYPES.SERVER, label: "Worker", edgeLabel: "Consume" },
+    { archType: NODE_TYPES.DATABASE, label: "DB", edgeLabel: "Persist" }
+  ],
+  [NODE_TYPES.DATABASE]: [
+    { archType: NODE_TYPES.CACHE, label: "Cache", edgeLabel: "Sync" },
+    { archType: NODE_TYPES.STORAGE, label: "Backup", edgeLabel: "Snapshot" }
+  ],
+  [NODE_TYPES.CACHE]: [{ archType: NODE_TYPES.DATABASE, label: "DB", edgeLabel: "Miss Fallback" }],
+  [NODE_TYPES.STORAGE]: [{ archType: NODE_TYPES.SERVER, label: "Server", edgeLabel: "Signed URL" }],
+  [NODE_TYPES.EXTERNAL_API]: [{ archType: NODE_TYPES.SERVER, label: "Webhook", edgeLabel: "Callback" }]
+};
+
 export const CustomArchNode = memo(function CustomArchNode({ id, data, selected }) {
   const updateNodeData = useBoardStore((s) => s.updateNodeData);
+  const addConnectedNode = useBoardStore((s) => s.addConnectedNode);
+  const duplicateNodeById = useBoardStore((s) => s.duplicateNodeById);
+  const deleteNodeById = useBoardStore((s) => s.deleteNodeById);
   const canEdit = useBoardStore((s) => s.canEdit());
   const isHighlighted = useBoardStore((s) => s.highlightedNodeIds.includes(id));
+  const isSimulated = useBoardStore((s) => s.simulatedNodeIds.includes(id));
   const peerSel = useCollabStore((s) => s.peerSelections[id]);
 
   const [editing, setEditing] = useState(false);
@@ -47,6 +89,14 @@ export const CustomArchNode = memo(function CustomArchNode({ id, data, selected 
   const meta = NODE_META[archType] || NODE_META.server;
   const Icon = ICON_MAP[archType] || Server;
   const isNote = archType === "note";
+  const quickNext = NEXT_TIER_SUGGESTIONS[archType] || [];
+
+  function openInlineEdit() {
+    setLabel(data.label || "");
+    setTag(data.tag || "");
+    setNotes(data.notes || "");
+    setEditing(true);
+  }
 
   function commitEdit() {
     setEditing(false);
@@ -62,19 +112,83 @@ export const CustomArchNode = memo(function CustomArchNode({ id, data, selected 
       onDoubleClick={(e) => {
         if (!canEdit) return;
         e.stopPropagation();
-        setLabel(data.label || "");
-        setTag(data.tag || "");
-        setNotes(data.notes || "");
-        setEditing(true);
+        openInlineEdit();
       }}
-      className={`group relative min-w-[186px] max-w-[240px] rounded-[2px] border transition-shadow duration-150 ${
+      className={`group relative min-w-[186px] max-w-[240px] rounded-[2px] border transition-all duration-200 ${
         isHighlighted
           ? "animate-radar-alert border-vermilion bg-[var(--bg-node)]"
-          : selected
-            ? "border-sea bg-[var(--bg-node)] shadow-[0_0_0_1px_var(--accent-sea),0_12px_30px_rgba(0,0,0,0.28)]"
-            : "border-[var(--border-strong)] bg-[var(--bg-node)] shadow-[0_8px_24px_rgba(0,0,0,0.18)] hover:border-sea/70"
+          : isSimulated
+            ? "border-sea bg-[var(--bg-node)] shadow-[0_0_0_2px_var(--accent-sea),0_0_28px_rgba(77,210,198,0.45)]"
+            : selected
+              ? "border-sea bg-[var(--bg-node)] shadow-[0_0_0_1px_var(--accent-sea),0_12px_30px_rgba(0,0,0,0.28)]"
+              : "border-[var(--border-strong)] bg-[var(--bg-node)] shadow-[0_8px_24px_rgba(0,0,0,0.18)] hover:border-sea/70"
       }`}
     >
+      {/* Floating Quick-Action Context Pill (One-Click Next-Tier Wiring, Edit, Duplicate, Delete) */}
+      {canEdit && !editing && (
+        <NodeToolbar isVisible={selected} position={Position.Top} offset={10}>
+          <div className="atelier-panel flex items-center gap-1 rounded-[2px] px-1.5 py-1 shadow-lg">
+            {quickNext.length > 0 && (
+              <>
+                <span className="hidden px-1 font-mono text-[9px] font-semibold tracking-wider text-muted sm:inline">
+                  CONNECT:
+                </span>
+                {quickNext.map((item) => (
+                  <button
+                    key={item.archType}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      addConnectedNode(id, item.archType, item.edgeLabel);
+                    }}
+                    title={`Add & connect ${NODE_META[item.archType]?.label || item.label} (${item.edgeLabel})`}
+                    className="inline-flex items-center gap-0.5 rounded-[2px] border border-sea/40 bg-sea/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sea transition hover:bg-sea hover:text-white dark:hover:text-[#041319]"
+                  >
+                    <Plus className="h-2.5 w-2.5" />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+                <span className="mx-0.5 h-3.5 w-px bg-[var(--border-hairline)]" />
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openInlineEdit();
+              }}
+              title="Edit label & notes (Double-click)"
+              className="rounded-[2px] p-1 text-ink transition hover:bg-[var(--bg-surface)] hover:text-sea"
+            >
+              <Pencil className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                duplicateNodeById(id);
+              }}
+              title="Duplicate node (Ctrl+D)"
+              className="rounded-[2px] p-1 text-ink transition hover:bg-[var(--bg-surface)] hover:text-sea"
+            >
+              <Copy className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteNodeById(id);
+              }}
+              title="Delete node (Del)"
+              className="rounded-[2px] p-1 text-muted transition hover:bg-vermilion/15 hover:text-vermilion"
+            >
+              <Trash2 className="h-3 w-3" />
+            </button>
+          </div>
+        </NodeToolbar>
+      )}
+
       {/* Left Semantic Tier Accent Stripe */}
       <span
         aria-hidden="true"
@@ -100,7 +214,7 @@ export const CustomArchNode = memo(function CustomArchNode({ id, data, selected 
         </span>
       )}
 
-      {/* Connection Handles (Hidden on pure Note nodes unless hovered) */}
+      {/* Connection Handles (Hidden on pure Note nodes) */}
       {!isNote && (
         <>
           <Handle type="target" position={Position.Left} id="l" />

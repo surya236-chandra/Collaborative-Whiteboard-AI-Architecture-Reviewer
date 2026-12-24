@@ -8,6 +8,7 @@ import {
   GitFork,
   Loader2,
   Moon,
+  Pencil,
   Save,
   Share2,
   Sparkles,
@@ -258,13 +259,17 @@ export function BoardPage() {
           <span className="h-2 w-2 shrink-0 rounded-full bg-vermilion" />
 
           {canEdit ? (
-            <input
-              value={board.title}
-              onChange={(e) => setTitle(e.target.value)}
-              onBlur={() => saveBoard()}
-              aria-label="Blueprint title"
-              className="min-w-0 max-w-[220px] truncate bg-transparent font-serif text-xl text-ink outline-none focus:border-b focus:border-sea sm:max-w-[320px]"
-            />
+            <label className="group flex min-w-0 items-center gap-1.5">
+              <input
+                value={board.title}
+                onChange={(e) => setTitle(e.target.value)}
+                onBlur={() => saveBoard()}
+                aria-label="Blueprint title"
+                title="Click to rename blueprint"
+                className="min-w-0 max-w-[200px] truncate bg-transparent font-serif text-xl text-ink outline-none focus:border-b focus:border-sea sm:max-w-[300px]"
+              />
+              <Pencil className="h-3 w-3 shrink-0 text-muted opacity-40 transition group-hover:opacity-100" />
+            </label>
           ) : (
             <span className="truncate font-serif text-xl text-ink">{board.title}</span>
           )}
@@ -382,11 +387,13 @@ export function BoardPage() {
       {/* Main Full-Viewport Interactive React Flow Canvas */}
       <ReactFlowProvider>
         <WhiteboardCanvas
+          snapshotsOpen={snapshotsOpen}
           onOpenSnapshots={() => {
             setAiSidebarOpen(false);
             setSnapshotsOpen((v) => !v);
           }}
           generateOpen={generateOpen}
+          onOpenGenerate={() => setGenerateOpen(true)}
           onCloseGenerate={() => setGenerateOpen(false)}
         />
       </ReactFlowProvider>

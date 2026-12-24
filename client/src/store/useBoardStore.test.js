@@ -56,4 +56,30 @@ describe("useBoardStore Phase 2 Undo/Redo & Static Linter (TC-SYNC-03)", () => {
     expect(added).toBeNull();
     expect(useBoardStore.getState().nodes).toHaveLength(0);
   });
+
+  it("supports 1-click addConnectedNode, reverseEdge, duplicateNodeById, and undoable clearCanvas", () => {
+    const c1 = useBoardStore.getState().addNode(NODE_TYPES.CLIENT, { x: 80, y: 120 });
+    const gw = useBoardStore
+      .getState()
+      .addConnectedNode(c1.id, NODE_TYPES.API_GATEWAY, "HTTPS + JWT");
+    expect(useBoardStore.getState().nodes).toHaveLength(2);
+    expect(useBoardStore.getState().edges).toHaveLength(1);
+    expect(useBoardStore.getState().edges[0].label).toBe("HTTPS + JWT");
+
+    const edgeId = useBoardStore.getState().edges[0].id;
+    useBoardStore.getState().reverseEdge(edgeId);
+    expect(useBoardStore.getState().edges[0].source).toBe(gw.id);
+    expect(useBoardStore.getState().edges[0].target).toBe(c1.id);
+
+    useBoardStore.getState().duplicateNodeById(gw.id);
+    expect(useBoardStore.getState().nodes).toHaveLength(3);
+
+    useBoardStore.getState().clearCanvas();
+    expect(useBoardStore.getState().nodes).toHaveLength(0);
+    expect(useBoardStore.getState().edges).toHaveLength(0);
+
+    // Clear canvas is 100% undoable
+    useBoardStore.getState().undo();
+    expect(useBoardStore.getState().nodes).toHaveLength(3);
+  });
 });

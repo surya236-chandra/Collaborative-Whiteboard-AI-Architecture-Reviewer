@@ -16,6 +16,7 @@ export const FlowEdge = memo(function FlowEdge({
   const updateEdgeLabel = useBoardStore((s) => s.updateEdgeLabel);
   const canEdit = useBoardStore((s) => s.canEdit());
   const isHighlighted = useBoardStore((s) => s.highlightedEdgeIds.includes(id));
+  const isSimulated = useBoardStore((s) => s.simulatedEdgeIds.includes(id));
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(label || "");
@@ -31,9 +32,11 @@ export const FlowEdge = memo(function FlowEdge({
 
   const pulseStroke = isHighlighted
     ? "#C9412E"
-    : selected
-      ? "#D99B4E"
-      : "var(--accent-sea)";
+    : isSimulated
+      ? "#4DD2C6"
+      : selected
+        ? "#D99B4E"
+        : "var(--accent-sea)";
 
   function commit() {
     setEditing(false);
@@ -57,7 +60,7 @@ export const FlowEdge = memo(function FlowEdge({
         d={edgePath}
         fill="none"
         stroke={pulseStroke}
-        strokeWidth={isHighlighted ? 2.4 : 1.9}
+        strokeWidth={isHighlighted || isSimulated ? 3 : 1.9}
         className="animate-flow-edge pointer-events-none"
       />
 

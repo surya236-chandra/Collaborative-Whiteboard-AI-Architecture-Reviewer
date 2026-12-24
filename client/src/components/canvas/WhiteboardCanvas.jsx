@@ -6,7 +6,8 @@ import {
   ReactFlow,
   useReactFlow
 } from "@xyflow/react";
-import { NODE_META } from "@archboard/shared";
+import { NODE_META, NODE_TYPES, STARTER_TEMPLATE_LIST } from "@archboard/shared";
+import { Activity, Globe, Layers, Wand2 } from "lucide-react";
 import { useAuthStore } from "../../store/useAuthStore.js";
 import { useBoardStore } from "../../store/useBoardStore.js";
 import { useCollabStore } from "../../store/useCollabStore.js";
@@ -33,6 +34,7 @@ import { CanvasToolbar } from "./CanvasToolbar.jsx";
 import { CommandPalette } from "./CommandPalette.jsx";
 import { LiveCursors } from "./LiveCursors.jsx";
 import { RoomChatDrawer } from "./RoomChatDrawer.jsx";
+import { SelectionInspector } from "./SelectionInspector.jsx";
 import { AISidebar } from "../ai/AISidebar.jsx";
 import { GenerateDiagramModal } from "../ai/GenerateDiagramModal.jsx";
 
@@ -45,9 +47,16 @@ const edgeTypes = {
   flowEdge: FlowEdge
 };
 
-export function WhiteboardCanvas({ onOpenSnapshots, generateOpen, onCloseGenerate }) {
+export function WhiteboardCanvas({
+  snapshotsOpen = false,
+  onOpenSnapshots,
+  generateOpen,
+  onOpenGenerate,
+  onCloseGenerate
+}) {
   const wrapperRef = useRef(null);
   const applyingFollowRef = useRef(false);
+  const simTimersRef = useRef([]);
   const { screenToFlowPosition, zoomIn, zoomOut, fitView, getZoom, setViewport } = useReactFlow();
 
   const theme = useAuthStore((s) => s.theme);
@@ -65,8 +74,12 @@ export function WhiteboardCanvas({ onOpenSnapshots, generateOpen, onCloseGenerat
   const onEdgesChange = useBoardStore((s) => s.onEdgesChange);
   const onConnect = useBoardStore((s) => s.onConnect);
   const addNode = useBoardStore((s) => s.addNode);
+  const loadTemplate = useBoardStore((s) => s.loadTemplate);
   const setGraph = useBoardStore((s) => s.setGraph);
   const setHighlights = useBoardStore((s) => s.setHighlights);
+  const setSimulationState = useBoardStore((s) => s.setSimulationState);
+  const selectAllNodes = useBoardStore((s) => s.selectAllNodes);
+  const clearCanvas = useBoardStore((s) => s.clearCanvas);
   const pushHistory = useBoardStore((s) => s.pushHistory);
   const undo = useBoardStore((s) => s.undo);
   const redo = useBoardStore((s) => s.redo);
@@ -77,6 +90,95 @@ export function WhiteboardCanvas({ onOpenSnapshots, generateOpen, onCloseGenerat
   const [zoom, setZoom] = useState(1);
   const [cursorFlow, setCursorFlow] = useState({ x: 0, y: 0 });
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [snapEnabled, setSnapEnabled] = useState(true);
+  const [simStatus, setSimStatus] = useState(null); // { active, text }
+
+  const stopSimulation = useCallback(() => {
+    simTimersRef.current.forEach((id) => window.clearTimeout(id));
+    simTimersRef.current = [];
+    setSimulationState([], []);
+    setSimStatus(null);
+  }, [setSimulationState]);
+
+  useEffect(() => () => stopSimulation(), [stopSimulation]);
+
+  const handleToggleSimulate = useCallback(() => {
+    if (simStatus?.active) {
+      stopSimulation();
+      return;
+    }
+    const archNodes = nodes.filter(
+      (n) => n.data?.archType !== NODE_TYPES.ZONE && n.data?.archType !== NODE_TYPES.NOTE
+    );
+    if (!archNodes.length) return;
+
+    const incoming = new Map(archNodes.map((n) => [n.id, 0]));
+    edges.forEach((e) => {
+      if (incoming.has(e.target)) incoming.set(e.target, (incoming.get(e.target) || 0) + 1);
+    });
+
+    const clients = archNodes.filter((n) => n.data?.archType === NODE_TYPES.CLIENT);
+    const roots = clients.length
+      ? clients
+      : archNodes.filter((n) => (incoming.get(n.id) || 0) === 0);
+    const startIds = (roots.length ? roots : [archNodes[0]]).map((n) => n.id);
+
+    // Multi-hop BFS layers for step-by-step traffic flow animation
+    const visitedNodes = new Set(startIds);
+    const visitedEdges = new Set();
+    const layers = [{ nodeIds: [...startIds], edgeIds: [] }];
+    let frontier = [...startIds];
+
+    while (frontier.length > 0 && layers.length < 12) {
+      const nextNodes = [];
+      const hopEdges = [];
+      for (const srcId of frontier) {
+        for (const e of edges) {
+          if (e.source === srcId && !visitedEdges.has(e.id)) {
+            visitedEdges.add(e.id);
+            hopEdges.push(e.id);
+            if (!visitedNodes.has(e.target)) {
+              visitedNodes.add(e.target);
+              nextNodes.push(e.target);
+            }
+          }
+        }
+      }
+      if (!nextNodes.length && !hopEdges.length) break;
+      layers.push({ nodeIds: nextNodes, edgeIds: hopEdges });
+      frontier = nextNodes;
+    }
+
+    const unreachable = archNodes.filter((n) => !visitedNodes.has(n.id)).length;
+    setHighlights([], []);
+    const accumNodes = new Set();
+    const accumEdges = new Set();
+
+    layers.forEach((layer, idx) => {
+      const timer = window.setTimeout(() => {
+        layer.nodeIds.forEach((id) => accumNodes.add(id));
+        layer.edgeIds.forEach((id) => accumEdges.add(id));
+        setSimulationState(Array.from(accumNodes), Array.from(accumEdges));
+        const names = layer.nodeIds
+          .map((id) => nodes.find((n) => n.id === id)?.data?.label || id)
+          .slice(0, 3)
+          .join(", ");
+        setSimStatus({
+          active: true,
+          text:
+            idx === layers.length - 1
+              ? `FLOW COMPLETE · ${accumNodes.size}/${archNodes.length} REACHED · ${unreachable} UNREACHABLE`
+              : `HOP ${idx + 1}/${layers.length}: ${names || "ROUTING"}`
+        });
+      }, idx * 600);
+      simTimersRef.current.push(timer);
+    });
+
+    const endTimer = window.setTimeout(() => {
+      stopSimulation();
+    }, layers.length * 600 + 3200);
+    simTimersRef.current.push(endTimer);
+  }, [simStatus, stopSimulation, nodes, edges, setHighlights, setSimulationState]);
 
   // Follow Mode: mirror followed collaborator's viewport smoothly
   useEffect(() => {
@@ -125,6 +227,12 @@ export function WhiteboardCanvas({ onOpenSnapshots, generateOpen, onCloseGenerat
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
         e.preventDefault();
         duplicateSelected();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        selectAllNodes();
+      } else if (e.key === "Escape") {
+        stopSimulation();
+        setHighlights([], []);
       } else if (e.key === "Delete" || e.key === "Backspace") {
         deleteSelected();
       }
@@ -132,7 +240,7 @@ export function WhiteboardCanvas({ onOpenSnapshots, generateOpen, onCloseGenerat
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo, duplicateSelected, deleteSelected, saveBoard]);
+  }, [undo, redo, duplicateSelected, selectAllNodes, stopSimulation, setHighlights, deleteSelected, saveBoard]);
 
   const handleDragOver = useCallback((e) => {
     e.preventDefault();
@@ -278,7 +386,7 @@ export function WhiteboardCanvas({ onOpenSnapshots, generateOpen, onCloseGenerat
         nodesDraggable={canEdit}
         nodesConnectable={canEdit}
         elementsSelectable
-        snapToGrid
+        snapToGrid={snapEnabled}
         snapGrid={[16, 16]}
         fitView
         fitViewOptions={{ padding: 0.25 }}
@@ -309,7 +417,85 @@ export function WhiteboardCanvas({ onOpenSnapshots, generateOpen, onCloseGenerat
         </div>
       )}
 
+      {/* Live Traffic Simulation Telemetry Banner */}
+      {simStatus?.active && (
+        <div className="atelier-panel fixed left-1/2 top-20 z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-[2px] border-sea/70 px-4 py-2 font-mono text-[11px] font-semibold tracking-[0.12em] text-sea shadow-lg">
+          <Activity className="h-3.5 w-3.5 animate-pulse text-vermilion" />
+          <span>{simStatus.text}</span>
+          <button
+            type="button"
+            onClick={stopSimulation}
+            className="ml-1 rounded-[2px] border border-[var(--border-strong)] px-1.5 py-0.5 text-[9px] text-muted hover:text-ink"
+          >
+            ESC
+          </button>
+        </div>
+      )}
+
+      {/* Effortless Blank-Canvas Quick-Start Guide */}
+      {nodes.length === 0 && canEdit && (
+        <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center p-6">
+          <div className="atelier-panel pointer-events-auto w-full max-w-md rounded-[2px] p-6 text-center shadow-xl">
+            <div className="font-mono text-[10px] font-semibold tracking-[0.22em] text-sea">
+              EMPTY BLUEPRINT // QUICK START
+            </div>
+            <h2 className="mt-2 font-serif text-2xl text-ink">
+              Start designing in one click
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              Generate an entire architecture from plain English, drop a Client node and use{" "}
+              <span className="font-mono font-semibold text-sea">+ Connect Next</span>, or pick a
+              template.
+            </p>
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => onOpenGenerate?.()}
+                className="flex flex-1 items-center justify-center gap-2 rounded-[2px] bg-vermilion px-4 py-2.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-white transition hover:opacity-90"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                <span>GENERATE WITH AI</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAddNodeCenter(NODE_TYPES.CLIENT)}
+                className="flex flex-1 items-center justify-center gap-2 rounded-[2px] border border-sea/70 bg-sea/10 px-4 py-2.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-sea transition hover:bg-sea hover:text-white dark:hover:text-[#041319]"
+              >
+                <Globe className="h-3.5 w-3.5" />
+                <span>ADD CLIENT NODE</span>
+              </button>
+            </div>
+            <div className="mt-4 border-t border-[var(--border-hairline)] pt-3.5">
+              <div className="mb-2 flex items-center justify-center gap-1.5 font-mono text-[9px] font-semibold tracking-[0.18em] text-muted">
+                <Layers className="h-3 w-3 text-sea" />
+                <span>OR LOAD A STARTER SYSTEM</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {STARTER_TEMPLATE_LIST.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      loadTemplate(tpl.id);
+                      window.setTimeout(() => fitView({ padding: 0.22, duration: 380 }), 50);
+                    }}
+                    className="rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-2 text-left transition hover:border-sea"
+                  >
+                    <div className="truncate font-mono text-[9px] font-semibold uppercase tracking-wider text-sea">
+                      {tpl.badge}
+                    </div>
+                    <div className="truncate text-[11px] font-semibold text-ink">{tpl.title}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <RoomChatDrawer onJumpToNode={handleJumpToNode} />
+
+      <SelectionInspector hiddenByDrawer={snapshotsOpen} />
 
       <AISidebar
         onLocateElements={handleLocateElements}
@@ -337,6 +523,14 @@ export function WhiteboardCanvas({ onOpenSnapshots, generateOpen, onCloseGenerat
       {/* Bottom-Center Floating Atelier Dock */}
       <CanvasToolbar
         zoom={zoom}
+        snapEnabled={snapEnabled}
+        onToggleSnap={() => setSnapEnabled((v) => !v)}
+        isSimulating={Boolean(simStatus?.active)}
+        onToggleSimulate={handleToggleSimulate}
+        onClearCanvas={() => {
+          stopSimulation();
+          clearCanvas();
+        }}
         onZoomIn={() => {
           zoomIn({ duration: 200 });
           window.setTimeout(() => setZoom(getZoom()), 220);

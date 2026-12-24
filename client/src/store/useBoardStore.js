@@ -76,6 +76,8 @@ export const useBoardStore = create((set, get) => ({
   staticAnalysis: analyzeGraph([], []),
   highlightedNodeIds: [],
   highlightedEdgeIds: [],
+  simulatedNodeIds: [],
+  simulatedEdgeIds: [],
   saveStatus: "saved", // saved | dirty | saving | conflict | error
   errorMessage: "",
 
@@ -91,6 +93,8 @@ export const useBoardStore = create((set, get) => ({
       staticAnalysis: analyzeGraph(sorted, edges),
       highlightedNodeIds: [],
       highlightedEdgeIds: [],
+      simulatedNodeIds: [],
+      simulatedEdgeIds: [],
       saveStatus: "saved",
       errorMessage: ""
     });
@@ -106,6 +110,8 @@ export const useBoardStore = create((set, get) => ({
       staticAnalysis: analyzeGraph([], []),
       highlightedNodeIds: [],
       highlightedEdgeIds: [],
+      simulatedNodeIds: [],
+      simulatedEdgeIds: [],
       saveStatus: "saved",
       errorMessage: ""
     }),
@@ -286,7 +292,7 @@ export const useBoardStore = create((set, get) => ({
       }
     };
 
-    const nextNodes = sortNodesZonesFirst([...get().nodes, newNode]);
+      const nextNodes = sortNodesZonesFirst([...get().nodes, newNode]);
     set((s) => ({
       nodes: nextNodes,
       staticAnalysis: analyzeGraph(nextNodes, s.edges),
@@ -299,6 +305,184 @@ export const useBoardStore = create((set, get) => ({
       });
     }
     return newNode;
+  },
+
+  addConnectedNode: (sourceNodeId, targetArchType, edgeLabel = "") => {
+    if (!get().canEdit()) return null;
+    if (
+      get().nodes.length >= LIMITS.MAX_NODES_PER_BOARD ||
+      get().edges.length >= LIMITS.MAX_EDGES_PER_BOARD
+    ) {
+      return null;
+    }
+    const sourceNode = get().nodes.find((n) => n.id === sourceNodeId);
+    if (!sourceNode) return null;
+
+    get().pushHistory();
+
+    const meta = NODE_META[targetArchType] || NODE_META.server;
+    const isZone = targetArchType === NODE_TYPES.ZONE;
+    // Stagger vertically when the source already has outgoing edges so nodes never overlap
+    const siblingCount = get().edges.filter((e) => e.source === sourceNodeId).length;
+    const yOffset = siblingCount === 0 ? 0 : (siblingCount % 2 === 1 ? 1 : -1) * Math.ceil(siblingCount / 2) * 115;
+
+    const newNode = {
+      id: makeId(isZone ? "zone" : "n"),
+      type: isZone ? "cloudZone" : "archNode",
+      selected: true,
+      position: {
+        x: Math.round((sourceNode.position.x + 280) / 16) * 16,
+        y: Math.round((sourceNode.position.y + yOffset) / 16) * 16
+      },
+      ...(isZone ? { style: { width: 420, height: 280 } } : {}),
+      data: {
+        label: meta.label,
+        archType: targetArchType,
+        tag: meta.defaultTag,
+        notes: ""
+      }
+    };
+
+    const newEdge = {
+      id: makeId("e"),
+      source: sourceNodeId,
+      target: newNode.id,
+      sourceHandle: "r",
+      targetHandle: "l",
+      type: "flowEdge",
+      label: String(edgeLabel || "").slice(0, LIMITS.MAX_EDGE_LABEL_LENGTH),
+      animated: true
+    };
+
+    const clearedNodes = get().nodes.map((n) => (n.selected ? { ...n, selected: false } : n));
+    const nextNodes = sortNodesZonesFirst([...clearedNodes, newNode]);
+    const nextEdges = [...get().edges, newEdge];
+
+    set({
+      nodes: nextNodes,
+      edges: nextEdges,
+      staticAnalysis: analyzeGraph(nextNodes, nextEdges),
+      saveStatus: "dirty"
+    });
+
+    const board = get().board;
+    if (board?.roomId) {
+      emitCanvasDelta(board.roomId, board.version || 1, "node-upsert", {
+        node: sanitizeNodeForServer(newNode)
+      });
+      emitCanvasDelta(board.roomId, board.version || 1, "edge-upsert", {
+        edge: sanitizeEdgeForServer(newEdge)
+      });
+    }
+    return newNode;
+  },
+
+  duplicateNodeById: (nodeId) => {
+    if (!get().canEdit()) return null;
+    if (get().nodes.length >= LIMITS.MAX_NODES_PER_BOARD) return null;
+    const target = get().nodes.find((n) => n.id === nodeId);
+    if (!target) return null;
+
+    get().pushHistory();
+    const clone = {
+      ...target,
+      id: makeId(target.type === "cloudZone" ? "zone" : "n"),
+      selected: true,
+      parentId: undefined,
+      extent: undefined,
+      position: { x: target.position.x + 48, y: target.position.y + 48 },
+      data: { ...target.data }
+    };
+    const cleared = get().nodes.map((n) => (n.selected ? { ...n, selected: false } : n));
+    const nextNodes = sortNodesZonesFirst([...cleared, clone]);
+    set((s) => ({
+      nodes: nextNodes,
+      staticAnalysis: analyzeGraph(nextNodes, s.edges),
+      saveStatus: "dirty"
+    }));
+    const board = get().board;
+    if (board?.roomId) {
+      emitCanvasDelta(board.roomId, board.version || 1, "node-upsert", {
+        node: sanitizeNodeForServer(clone)
+      });
+    }
+    return clone;
+  },
+
+  deleteNodeById: (nodeId) => {
+    if (!get().canEdit()) return;
+    if (!get().nodes.some((n) => n.id === nodeId)) return;
+    get().pushHistory();
+    const nextNodes = get().nodes.filter((n) => n.id !== nodeId);
+    const nextEdges = get().edges.filter((e) => e.source !== nodeId && e.target !== nodeId);
+    set({
+      nodes: nextNodes,
+      edges: nextEdges,
+      staticAnalysis: analyzeGraph(nextNodes, nextEdges),
+      saveStatus: "dirty"
+    });
+    const board = get().board;
+    if (board?.roomId) {
+      emitCanvasDelta(board.roomId, board.version || 1, "node-delete", { nodeIds: [nodeId] });
+    }
+  },
+
+  deleteEdgeById: (edgeId) => {
+    if (!get().canEdit()) return;
+    if (!get().edges.some((e) => e.id === edgeId)) return;
+    get().pushHistory();
+    const nextEdges = get().edges.filter((e) => e.id !== edgeId);
+    set((s) => ({
+      edges: nextEdges,
+      staticAnalysis: analyzeGraph(s.nodes, nextEdges),
+      saveStatus: "dirty"
+    }));
+    const board = get().board;
+    if (board?.roomId) {
+      emitCanvasDelta(board.roomId, board.version || 1, "edge-delete", { edgeIds: [edgeId] });
+    }
+  },
+
+  reverseEdge: (edgeId) => {
+    if (!get().canEdit()) return;
+    const edge = get().edges.find((e) => e.id === edgeId);
+    if (!edge) return;
+    get().pushHistory();
+    const swapped = {
+      ...edge,
+      source: edge.target,
+      target: edge.source,
+      sourceHandle: edge.targetHandle === "l" ? "r" : edge.targetHandle || "r",
+      targetHandle: edge.sourceHandle === "r" ? "l" : edge.sourceHandle || "l"
+    };
+    const nextEdges = get().edges.map((e) => (e.id === edgeId ? swapped : e));
+    set((s) => ({
+      edges: nextEdges,
+      staticAnalysis: analyzeGraph(s.nodes, nextEdges),
+      saveStatus: "dirty"
+    }));
+    const board = get().board;
+    if (board?.roomId) {
+      emitCanvasDelta(board.roomId, board.version || 1, "edge-upsert", {
+        edge: sanitizeEdgeForServer(swapped)
+      });
+    }
+  },
+
+  selectAllNodes: () => {
+    set((s) => ({
+      nodes: s.nodes.map((n) => ({ ...n, selected: true }))
+    }));
+  },
+
+  clearCanvas: () => {
+    if (!get().canEdit()) return;
+    if (!get().nodes.length && !get().edges.length) return;
+    get().setGraph([], []);
+  },
+
+  setSimulationState: (nodeIds = [], edgeIds = []) => {
+    set({ simulatedNodeIds: nodeIds, simulatedEdgeIds: edgeIds });
   },
 
   updateNodeData: (nodeId, partialData) => {

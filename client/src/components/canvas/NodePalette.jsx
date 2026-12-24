@@ -9,10 +9,13 @@ import {
   Layers,
   MessageSquare,
   Network,
+  Plus,
+  Search,
   Server,
   Shield,
   Sparkles,
-  StickyNote
+  StickyNote,
+  X
 } from "lucide-react";
 import { NODE_META, NODE_TYPE_LIST, STARTER_TEMPLATE_LIST } from "@archboard/shared";
 import { useBoardStore } from "../../store/useBoardStore.js";
@@ -38,6 +41,7 @@ export function NodePalette({ onAddNode }) {
   const loadTemplate = useBoardStore((s) => s.loadTemplate);
   const [collapsed, setCollapsed] = useState(false);
   const [tab, setTab] = useState("nodes"); // nodes | templates
+  const [query, setQuery] = useState("");
 
   function handleDragStart(e, archType) {
     e.dataTransfer.setData("application/archboard-node", archType);
@@ -94,9 +98,41 @@ export function NodePalette({ onAddNode }) {
 
       <div className="flex-1 overflow-y-auto p-2.5">
         {tab === "nodes" ? (
-          <div className="space-y-3.5">
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter components..."
+                aria-label="Filter components"
+                className="w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1.5 pl-8 pr-7 font-mono text-[10px] text-ink outline-none focus:border-sea"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear filter"
+                  className="absolute right-2 top-2 text-muted hover:text-ink"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
             {TIERS.map((tier) => {
-              const items = NODE_TYPE_LIST.filter((t) => NODE_META[t].tier === tier);
+              const q = query.trim().toLowerCase();
+              const items = NODE_TYPE_LIST.filter((t) => {
+                const m = NODE_META[t];
+                if (m.tier !== tier) return false;
+                if (!q) return true;
+                return (
+                  m.label.toLowerCase().includes(q) ||
+                  m.shortLabel.toLowerCase().includes(q) ||
+                  m.defaultTag.toLowerCase().includes(q) ||
+                  m.tier.toLowerCase().includes(q)
+                );
+              });
+              if (items.length === 0) return null;
               return (
                 <div key={tier}>
                   <div className="mb-1.5 px-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
@@ -130,6 +166,7 @@ export function NodePalette({ onAddNode }) {
                               {meta.defaultTag}
                             </div>
                           </div>
+                          <Plus className="h-3.5 w-3.5 shrink-0 text-sea opacity-0 transition group-hover:opacity-100" />
                         </button>
                       );
                     })}
