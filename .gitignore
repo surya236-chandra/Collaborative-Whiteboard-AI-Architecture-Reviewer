@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.local
+.env.*.local
+server/.env
+client/.env
+
+# Build & Coverage
+client/dist/
+dist/
+coverage/
+*.log
+npm-debug.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

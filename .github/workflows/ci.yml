@@ -1,0 +1,42 @@
+name: ArchBoard AI CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Secret Hygiene Check (SEC-10)
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "ERROR: Real .env file tracked in git!"
+            exit 1
+          fi
+
+      - name: Install Workspace Dependencies
+        run: npm ci
+
+      - name: Run Shared Static Linter & Schema Tests
+        run: npm run test:shared
+
+      - name: Run Server Auth, RBAC, WebSocket & AI Pipeline Tests
+        run: npm run test:server
+
+      - name: Run Client UI, Undo/Redo & Patch Applier Tests
+        run: npm run test:client
+
+      - name: Build Production Client Bundle
+        run: npm run build:client
