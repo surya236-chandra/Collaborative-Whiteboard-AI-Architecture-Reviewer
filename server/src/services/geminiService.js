@@ -16,6 +16,16 @@ function extractJsonText(rawText = "") {
   return fenced ? fenced[1].trim() : trimmed;
 }
 
+function createGeminiClient(apiKey) {
+  if (!apiKey || apiKey.trim().length <= 10) return null;
+  const trimmed = apiKey.trim();
+  // Support both Vertex AI Express Mode API keys ("AQ....") and AI Studio keys ("AIza...")
+  if (trimmed.startsWith("AQ.")) {
+    return new GoogleGenAI({ vertexai: true, apiKey: trimmed });
+  }
+  return new GoogleGenAI({ apiKey: trimmed });
+}
+
 export function buildStaticFallbackReview({ boardTitle, nodes, edges, analysis, focusMode }) {
   const findings = analysis.findings || [];
   const suggestedPatches = [];
@@ -198,8 +208,7 @@ export async function runArchitectureReview({
   aiClientOverride = null
 }) {
   const env = getEnv();
-  const hasApiKey = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.length > 10);
-  const aiClient = aiClientOverride || (hasApiKey ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }) : null);
+  const aiClient = aiClientOverride || createGeminiClient(env.GEMINI_API_KEY);
 
   if (!aiClient) {
     return {
@@ -234,8 +243,7 @@ export async function runArchitectureReview({
 
 export async function generateArchitectureFromPrompt({ prompt, aiClientOverride = null }) {
   const env = getEnv();
-  const hasApiKey = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.length > 10);
-  const aiClient = aiClientOverride || (hasApiKey ? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY }) : null);
+  const aiClient = aiClientOverride || createGeminiClient(env.GEMINI_API_KEY);
 
   if (!aiClient) {
     return {
