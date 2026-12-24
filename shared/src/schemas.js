@@ -324,3 +324,31 @@ export const RoomChatSchema = z
     pinnedNodeId: safeIdSchema.nullable().optional()
   })
   .strict();
+
+export const AICopilotRequestSchema = z
+  .object({
+    boardId: safeIdSchema,
+    nodes: z.array(CanvasNodeSchema).max(LIMITS.MAX_NODES_PER_BOARD),
+    edges: z.array(CanvasEdgeSchema).max(LIMITS.MAX_EDGES_PER_BOARD),
+    question: z.string().trim().min(3).max(600)
+  })
+  .strict();
+
+export const AIInterviewStartSchema = z
+  .object({
+    boardId: safeIdSchema,
+    nodes: z.array(CanvasNodeSchema).max(LIMITS.MAX_NODES_PER_BOARD),
+    edges: z.array(CanvasEdgeSchema).max(LIMITS.MAX_EDGES_PER_BOARD),
+    level: z.enum(["mid", "senior", "staff"]).default("senior")
+  })
+  .strict();
+
+export const AIInterviewGradeSchema = z
+  .object({
+    boardId: safeIdSchema,
+    nodes: z.array(CanvasNodeSchema).max(LIMITS.MAX_NODES_PER_BOARD),
+    edges: z.array(CanvasEdgeSchema).max(LIMITS.MAX_EDGES_PER_BOARD),
+    question: z.string().trim().min(5).max(600),
+    answer: z.string().trim().min(5).max(2000)
+  })
+  .strict();

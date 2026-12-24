@@ -3,12 +3,22 @@ import { AI_PROVIDERS, NODE_TYPES, serializeGraphForAI } from "@archboard/shared
 import { getEnv } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import {
+  buildCopilotSystemInstruction,
   buildGenerateSystemInstruction,
+  buildInterviewGradeSystemInstruction,
+  buildInterviewStartSystemInstruction,
   buildReviewSystemInstruction,
+  buildSandboxedCopilotPrompt,
   buildSandboxedGeneratePrompt,
+  buildSandboxedInterviewGradePrompt,
+  buildSandboxedInterviewStartPrompt,
   buildSandboxedReviewPrompt
 } from "./promptGuardService.js";
-import { validateAndGroundReview, validateGeneratedGraph } from "./reviewValidatorService.js";
+import {
+  sanitizePatch,
+  validateAndGroundReview,
+  validateGeneratedGraph
+} from "./reviewValidatorService.js";
 
 function extractJsonText(rawText = "") {
   const trimmed = String(rawText || "").trim();
@@ -267,5 +277,269 @@ export async function generateArchitectureFromPrompt({ prompt, aiClientOverride 
   return {
     provider: "static-fallback",
     ...buildStaticGeneratedFallback(prompt)
+  };
+}
+
+function normalizeCopilotResult(raw, { nodes, edges }) {
+  const validNodeIds = new Set(nodes.map((n) => n.id));
+  const validEdgeIds = new Set(edges.map((e) => e.id));
+  const referencedNodeIds = Array.isArray(raw?.referencedNodeIds)
+    ? raw.referencedNodeIds.map((x) => String(x)).filter((id) => validNodeIds.has(id))
+    : [];
+
+  let suggestedPatch = null;
+  if (raw?.suggestedPatch && typeof raw.suggestedPatch === "object") {
+    const candidate = {
+      id: String(raw.suggestedPatch.id || `copilot_${Date.now().toString(36)}`).replace(
+        /[^a-zA-Z0-9_-]/g,
+        "_"
+      ),
+      title: String(raw.suggestedPatch.title || "Apply Co-Pilot Architecture Change").slice(0, 120),
+      rationale: String(raw.suggestedPatch.rationale || "Suggested by ArchBoard Co-Pilot.").slice(
+        0,
+        300
+      ),
+      operations: Array.isArray(raw.suggestedPatch.operations) ? raw.suggestedPatch.operations : []
+    };
+    suggestedPatch = sanitizePatch(candidate, validNodeIds, validEdgeIds);
+  }
+
+  return {
+    answer: String(raw?.answer || "Reviewed your current blueprint.").slice(0, 2200),
+    referencedNodeIds,
+    suggestedPatch
+  };
+}
+
+export async function runArchitectureCopilot({
+  boardTitle,
+  nodes,
+  edges,
+  analysis,
+  question,
+  aiClientOverride = null
+}) {
+  const env = getEnv();
+  const aiClient = aiClientOverride || createGeminiClient(env.GEMINI_API_KEY);
+  const serializedGraph = serializeGraphForAI({
+    boardTitle,
+    nodes,
+    edges,
+    focusMode: "general",
+    analysis
+  });
+
+  if (aiClient) {
+    const systemInstruction = buildCopilotSystemInstruction();
+    const userPrompt = buildSandboxedCopilotPrompt({ serializedGraph, question });
+    const modelsToTry = [env.GEMINI_PRIMARY_MODEL, env.GEMINI_FALLBACK_MODEL];
+
+    for (const model of modelsToTry) {
+      try {
+        const raw = await invokeGeminiJson({ aiClient, model, systemInstruction, userPrompt });
+        return {
+          provider: normalizeProviderName(model),
+          ...normalizeCopilotResult(raw, { nodes, edges })
+        };
+      } catch (err) {
+        logger.warn({ err: err.message, model }, "Gemini copilot attempt failed; trying fallback");
+      }
+    }
+  }
+
+  // Deterministic Co-Pilot fallback
+  const fallbackReview = buildStaticFallbackReview({
+    boardTitle,
+    nodes,
+    edges,
+    analysis,
+    focusMode: "general"
+  });
+  const topFinding = analysis.findings?.[0];
+  const answer = topFinding
+    ? `On "${boardTitle}" (${analysis.metrics.nodeCount} nodes), the highest-priority architectural focus related to your question is ${topFinding.ruleId} (${topFinding.title}): ${topFinding.recommendation}`
+    : `Your "${boardTitle}" topology (${analysis.metrics.nodeCount} nodes, ${analysis.metrics.edgeCount} connections) passes all 8 deterministic checks. Consider adding horizontal load balancing, Redis caching, or async queues if scaling past 10k RPS.`;
+
+  return {
+    provider: "static-fallback",
+    answer,
+    referencedNodeIds: topFinding?.affectedNodeIds || [],
+    suggestedPatch: fallbackReview.suggestedPatches?.[0] || null
+  };
+}
+
+export async function startMockInterview({
+  boardTitle,
+  nodes,
+  edges,
+  analysis,
+  level = "senior",
+  aiClientOverride = null
+}) {
+  const env = getEnv();
+  const aiClient = aiClientOverride || createGeminiClient(env.GEMINI_API_KEY);
+  const validNodeIds = new Set(nodes.map((n) => n.id));
+  const serializedGraph = serializeGraphForAI({
+    boardTitle,
+    nodes,
+    edges,
+    focusMode: "scalability",
+    analysis
+  });
+
+  if (aiClient) {
+    const systemInstruction = buildInterviewStartSystemInstruction();
+    const userPrompt = buildSandboxedInterviewStartPrompt({ serializedGraph, level });
+    const modelsToTry = [env.GEMINI_PRIMARY_MODEL, env.GEMINI_FALLBACK_MODEL];
+
+    for (const model of modelsToTry) {
+      try {
+        const raw = await invokeGeminiJson({ aiClient, model, systemInstruction, userPrompt });
+        const questions = Array.isArray(raw?.questions)
+          ? raw.questions.slice(0, 3).map((q, idx) => ({
+              id: String(q?.id || `q_${idx + 1}`),
+              topic: String(q?.topic || "Scalability").slice(0, 48),
+              difficulty: String(q?.difficulty || level).slice(0, 24),
+              question: String(q?.question || "How would you scale this system 10x?").slice(0, 500),
+              hint: String(q?.hint || "Discuss bottlenecks, caching, and failure modes.").slice(
+                0,
+                260
+              ),
+              targetNodeIds: Array.isArray(q?.targetNodeIds)
+                ? q.targetNodeIds.map((x) => String(x)).filter((id) => validNodeIds.has(id))
+                : []
+            }))
+          : [];
+        if (questions.length > 0) {
+          return {
+            provider: normalizeProviderName(model),
+            level,
+            intro: String(
+              raw?.intro || `Welcome to your ${level}-level deep dive on "${boardTitle}".`
+            ).slice(0, 320),
+            questions
+          };
+        }
+      } catch (err) {
+        logger.warn({ err: err.message, model }, "Gemini interview start failed; trying fallback");
+      }
+    }
+  }
+
+  // Deterministic Staff-level mock interview fallback grounded in real canvas nodes
+  const firstDb = nodes.find((n) => n.data?.archType === NODE_TYPES.DATABASE);
+  const firstServer = nodes.find((n) => n.data?.archType === NODE_TYPES.SERVER);
+  const questions = [
+    {
+      id: "q_1",
+      topic: "Failure Modes & Availability",
+      difficulty: level,
+      question: `Walk me through what happens if "${firstServer?.data?.label || "your primary backend tier"}" goes down during peak traffic. How do you guarantee zero-downtime failover?`,
+      hint: "Mention health checks, stateless replicas, circuit breakers, and graceful degradation.",
+      targetNodeIds: firstServer ? [firstServer.id] : []
+    },
+    {
+      id: "q_2",
+      topic: "Data Consistency & Caching",
+      difficulty: level,
+      question: `Traffic to "${firstDb?.data?.label || "your primary data store"}" suddenly jumps 20x. How do you prevent connection exhaustion and stale reads?`,
+      hint: "Discuss read-through/write-through caching, TTL invalidation, and read replicas.",
+      targetNodeIds: firstDb ? [firstDb.id] : []
+    },
+    {
+      id: "q_3",
+      topic: "Security & Abuse Prevention",
+      difficulty: level,
+      question: `How do you stop credential stuffing, DDoS bursts, and unauthorized tenant data access across "${boardTitle}"?`,
+      hint: "Cover edge rate limiting, JWT rotation/revocation, RBAC checks, and payload caps.",
+      targetNodeIds: []
+    }
+  ];
+
+  return {
+    provider: "static-fallback",
+    level,
+    intro: `Welcome to your ${level.toUpperCase()} System Design deep dive on "${boardTitle}". Defend your design choices below.`,
+    questions
+  };
+}
+
+export async function gradeMockInterviewAnswer({
+  boardTitle,
+  nodes,
+  edges,
+  analysis,
+  question,
+  answer,
+  aiClientOverride = null
+}) {
+  const env = getEnv();
+  const aiClient = aiClientOverride || createGeminiClient(env.GEMINI_API_KEY);
+  const serializedGraph = serializeGraphForAI({
+    boardTitle,
+    nodes,
+    edges,
+    focusMode: "general",
+    analysis
+  });
+
+  if (aiClient) {
+    const systemInstruction = buildInterviewGradeSystemInstruction();
+    const userPrompt = buildSandboxedInterviewGradePrompt({ serializedGraph, question, answer });
+    const modelsToTry = [env.GEMINI_PRIMARY_MODEL, env.GEMINI_FALLBACK_MODEL];
+
+    for (const model of modelsToTry) {
+      try {
+        const raw = await invokeGeminiJson({ aiClient, model, systemInstruction, userPrompt });
+        const score = Math.max(0, Math.min(100, Math.round(Number(raw?.score ?? 70) || 70)));
+        const validSignals = ["Strong Hire", "Hire", "Lean Hire", "Needs Work"];
+        const signal = validSignals.includes(raw?.signal)
+          ? raw.signal
+          : score >= 85
+            ? "Strong Hire"
+            : score >= 70
+              ? "Hire"
+              : score >= 55
+                ? "Lean Hire"
+                : "Needs Work";
+        return {
+          provider: normalizeProviderName(model),
+          score,
+          signal,
+          strengths: Array.isArray(raw?.strengths)
+            ? raw.strengths.map((x) => String(x)).filter(Boolean).slice(0, 5)
+            : ["Addressed the core architecture scenario."],
+          gaps: Array.isArray(raw?.gaps)
+            ? raw.gaps.map((x) => String(x)).filter(Boolean).slice(0, 5)
+            : [],
+          modelAnswer: String(
+            raw?.modelAnswer ||
+              "Quantify traffic targets, name concrete failure boundaries, and explain trade-offs between consistency and latency."
+          ).slice(0, 1200)
+        };
+      } catch (err) {
+        logger.warn({ err: err.message, model }, "Gemini interview grade failed; trying fallback");
+      }
+    }
+  }
+
+  // Deterministic fallback rubric
+  const wordCount = answer.trim().split(/\s+/).length;
+  const mentionsTradeoffs = /(cache|redis|replica|queue|rate limit|failover|sharding|latency|jwt|idempoten)/i.test(
+    answer
+  );
+  const score = Math.min(92, 45 + Math.min(25, Math.floor(wordCount / 2)) + (mentionsTradeoffs ? 20 : 0));
+  return {
+    provider: "static-fallback",
+    score,
+    signal: score >= 85 ? "Strong Hire" : score >= 70 ? "Hire" : score >= 55 ? "Lean Hire" : "Needs Work",
+    strengths: mentionsTradeoffs
+      ? ["Referenced concrete distributed-systems mechanisms and failure trade-offs."]
+      : ["Provided a direct response addressing the prompt."],
+    gaps: mentionsTradeoffs
+      ? ["Quantify SLO targets (p95 latency, RPO/RTO) to reach Staff-level bar."]
+      : ["Include specific mechanisms like Redis TTL caching, multi-replica failover, and backpressure queues."],
+    modelAnswer:
+      "A strong answer quantifies peak RPS, introduces stateless horizontal replicas behind an L7 Load Balancer, isolates hot reads with Redis TTL caching, decouples spikes with an async queue, and defines clear RTO/RPO failover targets."
   };
 }

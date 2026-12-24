@@ -4,9 +4,11 @@ import {
   LoginSchema,
   NODE_TYPES,
   STARTER_TEMPLATES,
+  analyzeChaosFailure,
   analyzeGraph,
   canonicalizeGraphForHash,
   containsUnsafeMongoKeys,
+  diffArchitectureGraphs,
   estimateArchitectureCapacity,
   exportGraphToDockerCompose,
   exportGraphToMermaid,
@@ -118,5 +120,31 @@ describe("@archboard/shared deterministic linter & contracts", () => {
     expect(highScale.peakRps).toBeGreaterThan(lowScale.peakRps);
     expect(highScale.totalManagedUsd).toBeGreaterThan(lowScale.totalManagedUsd);
     expect(highScale.p95LatencyMs).toBeGreaterThan(0);
+  });
+
+  it("computes deterministic Chaos blast-radius impact and visual snapshot graph diffs", () => {
+    const tpl = STARTER_TEMPLATES["mern-ecommerce"];
+    const hubNode = tpl.nodes.find((n) => n.data?.archType === NODE_TYPES.SERVER);
+    const chaos = analyzeChaosFailure({
+      nodes: tpl.nodes,
+      edges: tpl.edges,
+      killedNodeId: hubNode.id
+    });
+    expect(chaos.outagePct).toBeGreaterThan(20);
+    expect(chaos.impactedNodeIds.length).toBeGreaterThan(0);
+
+    const modifiedNodes = [
+      ...tpl.nodes.slice(1),
+      { id: "n_new_cdn", type: "archNode", position: { x: 0, y: 0 }, data: { label: "Edge CDN", archType: NODE_TYPES.LOAD_BALANCER } }
+    ];
+    const diff = diffArchitectureGraphs({
+      baseNodes: tpl.nodes,
+      baseEdges: tpl.edges,
+      currentNodes: modifiedNodes,
+      currentEdges: tpl.edges
+    });
+    expect(diff.hasChanges).toBe(true);
+    expect(diff.addedNodes.some((n) => n.id === "n_new_cdn")).toBe(true);
+    expect(diff.removedNodes).toHaveLength(1);
   });
 });

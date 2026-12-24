@@ -9,7 +9,10 @@ import { redisService } from "../services/redisService.js";
 import { metricsService } from "../services/metricsService.js";
 import {
   generateArchitectureFromPrompt,
-  runArchitectureReview
+  gradeMockInterviewAnswer,
+  runArchitectureCopilot,
+  runArchitectureReview,
+  startMockInterview
 } from "../services/geminiService.js";
 
 const ONE_HOUR_SECONDS = 3600;
@@ -271,5 +274,119 @@ export function createAIController({ aiClientOverride = null } = {}) {
     }
   }
 
-  return { reviewBoard, listReviews, generateDiagram };
+  async function copilotAsk(req, res, next) {
+    try {
+      const { boardId, nodes, edges, question } = req.body;
+      const board = await Board.findById(boardId).lean();
+      if (!board) {
+        return next(new AppError(404, "BOARD_NOT_FOUND", "Architecture board not found"));
+      }
+      const role = resolveBoardRole(board, req.user.id);
+      if (!role) {
+        return next(new AppError(403, "FORBIDDEN", "Access denied to this architecture board"));
+      }
+
+      const maxPerHour = Math.max(15, (req.user.quota?.maxAiReviewsPerHour ?? 10) * 2);
+      const quotaKey = `quota:copilot:${req.user.id}`;
+      const used = await redisService.getNumber(quotaKey);
+      if (used >= maxPerHour) {
+        res.setHeader("Retry-After", String(ONE_HOUR_SECONDS));
+        return next(
+          new AppError(
+            429,
+            "TOO_MANY_REQUESTS",
+            `Hourly AI Co-Pilot quota reached (${maxPerHour}/hour).`
+          )
+        );
+      }
+      await redisService.incrWithTTL(quotaKey, ONE_HOUR_SECONDS);
+
+      const analysis = analyzeGraph(nodes, edges);
+      const result = await runArchitectureCopilot({
+        boardTitle: board.title,
+        nodes,
+        edges,
+        analysis,
+        question,
+        aiClientOverride
+      });
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async function interviewStart(req, res, next) {
+    try {
+      const { boardId, nodes, edges, level } = req.body;
+      const board = await Board.findById(boardId).lean();
+      if (!board) {
+        return next(new AppError(404, "BOARD_NOT_FOUND", "Architecture board not found"));
+      }
+      const role = resolveBoardRole(board, req.user.id);
+      if (!role) {
+        return next(new AppError(403, "FORBIDDEN", "Access denied to this architecture board"));
+      }
+
+      const analysis = analyzeGraph(nodes, edges);
+      if (analysis.metrics.nodeCount === 0) {
+        return next(
+          new AppError(
+            400,
+            "EMPTY_DIAGRAM",
+            "Add at least one architecture component before starting a mock interview"
+          )
+        );
+      }
+
+      const result = await startMockInterview({
+        boardTitle: board.title,
+        nodes,
+        edges,
+        analysis,
+        level,
+        aiClientOverride
+      });
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  async function interviewGrade(req, res, next) {
+    try {
+      const { boardId, nodes, edges, question, answer } = req.body;
+      const board = await Board.findById(boardId).lean();
+      if (!board) {
+        return next(new AppError(404, "BOARD_NOT_FOUND", "Architecture board not found"));
+      }
+      const role = resolveBoardRole(board, req.user.id);
+      if (!role) {
+        return next(new AppError(403, "FORBIDDEN", "Access denied to this architecture board"));
+      }
+
+      const analysis = analyzeGraph(nodes, edges);
+      const result = await gradeMockInterviewAnswer({
+        boardTitle: board.title,
+        nodes,
+        edges,
+        analysis,
+        question,
+        answer,
+        aiClientOverride
+      });
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  return {
+    reviewBoard,
+    listReviews,
+    generateDiagram,
+    copilotAsk,
+    interviewStart,
+    interviewGrade
+  };
 }

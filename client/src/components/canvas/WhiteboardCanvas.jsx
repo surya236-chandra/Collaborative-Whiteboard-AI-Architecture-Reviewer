@@ -7,7 +7,7 @@ import {
   useReactFlow
 } from "@xyflow/react";
 import { NODE_META, NODE_TYPES, STARTER_TEMPLATE_LIST } from "@archboard/shared";
-import { Activity, Globe, Layers, Wand2 } from "lucide-react";
+import { Activity, Globe, Layers, Wand2, Zap } from "lucide-react";
 import { useAuthStore } from "../../store/useAuthStore.js";
 import { useBoardStore } from "../../store/useBoardStore.js";
 import { useCollabStore } from "../../store/useCollabStore.js";
@@ -38,6 +38,8 @@ import { LiveCursors } from "./LiveCursors.jsx";
 import { RoomChatDrawer } from "./RoomChatDrawer.jsx";
 import { SelectionInspector } from "./SelectionInspector.jsx";
 import { CapacityEstimatorDrawer } from "./CapacityEstimatorDrawer.jsx";
+import { CanvasContextMenu } from "./CanvasContextMenu.jsx";
+import { MultiSelectBar } from "./MultiSelectBar.jsx";
 import { AISidebar } from "../ai/AISidebar.jsx";
 import { GenerateDiagramModal } from "../ai/GenerateDiagramModal.jsx";
 
@@ -81,6 +83,12 @@ export function WhiteboardCanvas({
   const setGraph = useBoardStore((s) => s.setGraph);
   const setHighlights = useBoardStore((s) => s.setHighlights);
   const setSimulationState = useBoardStore((s) => s.setSimulationState);
+  const chaosReport = useBoardStore((s) => s.chaosReport);
+  const runChaosOnNode = useBoardStore((s) => s.runChaosOnNode);
+  const clearChaos = useBoardStore((s) => s.clearChaos);
+  const wrapSelectedInZone = useBoardStore((s) => s.wrapSelectedInZone);
+  const duplicateNodeById = useBoardStore((s) => s.duplicateNodeById);
+  const deleteNodeById = useBoardStore((s) => s.deleteNodeById);
   const selectAllNodes = useBoardStore((s) => s.selectAllNodes);
   const clearCanvas = useBoardStore((s) => s.clearCanvas);
   const pushHistory = useBoardStore((s) => s.pushHistory);
@@ -95,6 +103,7 @@ export function WhiteboardCanvas({
   const [cmdOpen, setCmdOpen] = useState(false);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [capacityOpen, setCapacityOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState(null);
   const [simStatus, setSimStatus] = useState(null); // { active, text }
 
   const stopSimulation = useCallback(() => {
@@ -236,6 +245,8 @@ export function WhiteboardCanvas({
         selectAllNodes();
       } else if (e.key === "Escape") {
         stopSimulation();
+        clearChaos();
+        setContextMenu(null);
         setHighlights([], []);
       } else if (e.key === "Delete" || e.key === "Backspace") {
         deleteSelected();
@@ -244,7 +255,7 @@ export function WhiteboardCanvas({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo, duplicateSelected, selectAllNodes, stopSimulation, setHighlights, deleteSelected, saveBoard]);
+  }, [undo, redo, duplicateSelected, selectAllNodes, stopSimulation, clearChaos, setHighlights, deleteSelected, saveBoard]);
 
   const handleDragOver = useCallback((e) => {
     e.preventDefault();
@@ -384,7 +395,20 @@ export function WhiteboardCanvas({
             clearFollow();
           }
         }}
-        onPaneClick={() => setHighlights([], [])}
+        onPaneClick={() => {
+          setContextMenu(null);
+          setHighlights([], []);
+          clearChaos();
+        }}
+        onPaneContextMenu={(e) => {
+          e.preventDefault();
+          const flowPos = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+          setContextMenu({ x: e.clientX, y: e.clientY, flowPos, node: null });
+        }}
+        onNodeContextMenu={(e, node) => {
+          e.preventDefault();
+          setContextMenu({ x: e.clientX, y: e.clientY, flowPos: node.position, node });
+        }}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
         nodesDraggable={canEdit}
@@ -420,6 +444,56 @@ export function WhiteboardCanvas({
           <div className="h-24 w-full animate-[scan-sweep_2.2s_linear_infinite] bg-gradient-to-b from-transparent via-sea/20 to-transparent" />
         </div>
       )}
+
+      {/* Live Chaos Failure Blast-Radius Banner */}
+      {chaosReport && (
+        <div
+          className={`atelier-panel fixed left-1/2 top-20 z-30 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-[2px] px-4 py-2.5 shadow-xl ${
+            chaosReport.redundantPathDetected ? "border-sea/70" : "border-vermilion/80"
+          }`}
+        >
+          <Zap
+            className={`h-4 w-4 shrink-0 ${
+              chaosReport.redundantPathDetected ? "text-sea" : "animate-pulse text-vermilion"
+            }`}
+          />
+          <div className="min-w-0 font-mono text-[10px] leading-snug text-ink">
+            <span
+              className={`font-bold ${
+                chaosReport.redundantPathDetected ? "text-sea" : "text-vermilion"
+              }`}
+            >
+              CHAOS TEST · {chaosReport.outagePct}% IMPACT:
+            </span>{" "}
+            {chaosReport.verdict}
+          </div>
+          <button
+            type="button"
+            onClick={clearChaos}
+            className="shrink-0 rounded-[2px] border border-[var(--border-strong)] px-2 py-0.5 font-mono text-[9px] font-semibold text-muted hover:text-ink"
+          >
+            CLEAR
+          </button>
+        </div>
+      )}
+
+      <MultiSelectBar />
+
+      <CanvasContextMenu
+        menu={contextMenu}
+        canEdit={canEdit}
+        onClose={() => setContextMenu(null)}
+        onAddNodeAt={(archType, pos) => addNode(archType, pos)}
+        onAutoLayout={handleAutoLayout}
+        onFitView={() => fitView({ padding: 0.22, duration: 320 })}
+        onChaosNode={(nodeId) => {
+          stopSimulation();
+          runChaosOnNode(nodeId);
+        }}
+        onWrapZone={() => wrapSelectedInZone("Private VPC Subnet")}
+        onDuplicateNode={(nodeId) => duplicateNodeById(nodeId)}
+        onDeleteNode={(nodeId) => deleteNodeById(nodeId)}
+      />
 
       {/* Live Traffic Simulation Telemetry Banner */}
       {simStatus?.active && (

@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { AIGenerateRequestSchema, AIReviewRequestSchema } from "@archboard/shared";
+import {
+  AICopilotRequestSchema,
+  AIGenerateRequestSchema,
+  AIInterviewGradeSchema,
+  AIInterviewStartSchema,
+  AIReviewRequestSchema
+} from "@archboard/shared";
 import { optionalAuth, requireAuth } from "../middleware/authMiddleware.js";
 import { validateBody } from "../middleware/validateMiddleware.js";
 import { createAIController } from "../controllers/aiController.js";
@@ -15,6 +21,24 @@ export function createAIRouter(_limiters, { aiClientOverride = null } = {}) {
     requireAuth,
     validateBody(AIGenerateRequestSchema),
     controller.generateDiagram
+  );
+  router.post(
+    "/copilot",
+    requireAuth,
+    validateBody(AICopilotRequestSchema),
+    controller.copilotAsk
+  );
+  router.post(
+    "/interview/start",
+    requireAuth,
+    validateBody(AIInterviewStartSchema),
+    controller.interviewStart
+  );
+  router.post(
+    "/interview/grade",
+    requireAuth,
+    validateBody(AIInterviewGradeSchema),
+    controller.interviewGrade
   );
 
   return router;

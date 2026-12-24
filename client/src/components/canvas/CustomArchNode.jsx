@@ -16,7 +16,8 @@ import {
   Shield,
   Sparkles,
   StickyNote,
-  Trash2
+  Trash2,
+  Zap
 } from "lucide-react";
 import { NODE_META, NODE_TYPES } from "@archboard/shared";
 import { useBoardStore } from "../../store/useBoardStore.js";
@@ -75,6 +76,7 @@ export const CustomArchNode = memo(function CustomArchNode({ id, data, selected 
   const addConnectedNode = useBoardStore((s) => s.addConnectedNode);
   const duplicateNodeById = useBoardStore((s) => s.duplicateNodeById);
   const deleteNodeById = useBoardStore((s) => s.deleteNodeById);
+  const runChaosOnNode = useBoardStore((s) => s.runChaosOnNode);
   const canEdit = useBoardStore((s) => s.canEdit());
   const isHighlighted = useBoardStore((s) => s.highlightedNodeIds.includes(id));
   const isSimulated = useBoardStore((s) => s.simulatedNodeIds.includes(id));
@@ -173,6 +175,17 @@ export const CustomArchNode = memo(function CustomArchNode({ id, data, selected 
               className="rounded-[2px] p-1 text-ink transition hover:bg-[var(--bg-surface)] hover:text-sea"
             >
               <Copy className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                runChaosOnNode(id);
+              }}
+              title="Chaos Test: Simulate killing this component to see blast radius"
+              className="rounded-[2px] p-1 text-vermilion transition hover:bg-vermilion/15"
+            >
+              <Zap className="h-3 w-3" />
             </button>
             <button
               type="button"

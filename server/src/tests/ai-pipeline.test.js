@@ -260,4 +260,91 @@ describe("Phase 4 AI Pipeline, Anti-Hallucination, Cache, Fallbacks & Limits", (
 
     expect(await Review.countDocuments({ boardId: board.id })).toBe(25);
   });
+
+  it("supports grounded AI Co-Pilot with executable patches and FAANG Mock Interview start + grading", async () => {
+    const mockAI = vi
+      .fn()
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          answer: "Place a Redis Cache in front of your Production SQL database.",
+          referencedNodeIds: ["n_mono", "FAKE_ID_IGNORED"],
+          suggestedPatch: {
+            id: "copilot_cache",
+            title: "Insert Redis Cache",
+            rationale: "Reduces DB read latency",
+            operations: [
+              { op: "addNode", tempId: "c_redis", archType: "cache", label: "Redis Cache", nearNodeId: "n_mono" },
+              { op: "addEdge", source: "n_mono", target: "c_redis", label: "Cache Hit" }
+            ]
+          }
+        })
+      })
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          intro: "Let us stress-test your monolith.",
+          questions: [
+            {
+              id: "q_1",
+              topic: "Reliability",
+              difficulty: "senior",
+              question: "How do you eliminate SPOF on Single Node Monolith?",
+              hint: "Use load balancer + stateless horizontal replicas",
+              targetNodeIds: ["n_mono", "NON_EXISTENT"]
+            }
+          ]
+        })
+      })
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          score: 88,
+          signal: "Strong Hire",
+          strengths: ["Identified L7 load balancer and Redis session externalization"],
+          gaps: ["Specify healthcheck grace period"],
+          modelAnswer: "Externalize state to Redis and place 2+ stateless pods behind an L7 ALB."
+        })
+      });
+
+    const app = createApp({ aiClientOverride: { models: { generateContent: mockAI } } });
+    const { token, board } = await registerAndCreateBoard(app, "flawed-monolith");
+
+    const copilotRes = await request(app)
+      .post("/api/ai/copilot")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        boardId: board.id,
+        nodes: board.nodes,
+        edges: board.edges,
+        question: "Add Redis caching to my server"
+      });
+    expect(copilotRes.status).toBe(200);
+    expect(copilotRes.body.referencedNodeIds).toEqual(["n_mono"]); // Grounded!
+    expect(copilotRes.body.suggestedPatch?.operations).toHaveLength(2);
+
+    const startRes = await request(app)
+      .post("/api/ai/interview/start")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        boardId: board.id,
+        nodes: board.nodes,
+        edges: board.edges,
+        level: "senior"
+      });
+    expect(startRes.status).toBe(200);
+    expect(startRes.body.questions).toHaveLength(1);
+    expect(startRes.body.questions[0].targetNodeIds).toEqual(["n_mono"]);
+
+    const gradeRes = await request(app)
+      .post("/api/ai/interview/grade")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        boardId: board.id,
+        nodes: board.nodes,
+        edges: board.edges,
+        question: startRes.body.questions[0].question,
+        answer: "I would add an L7 load balancer, stateless replicas, and move sessions into Redis."
+      });
+    expect(gradeRes.status).toBe(200);
+    expect(gradeRes.body.signal).toBe("Strong Hire");
+    expect(gradeRes.body.score).toBe(88);
+  });
 });

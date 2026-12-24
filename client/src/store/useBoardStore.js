@@ -5,6 +5,7 @@ import {
   NODE_META,
   NODE_TYPES,
   STARTER_TEMPLATES,
+  analyzeChaosFailure,
   analyzeGraph,
   sortNodesZonesFirst
 } from "@archboard/shared";
@@ -78,6 +79,7 @@ export const useBoardStore = create((set, get) => ({
   highlightedEdgeIds: [],
   simulatedNodeIds: [],
   simulatedEdgeIds: [],
+  chaosReport: null,
   saveStatus: "saved", // saved | dirty | saving | conflict | error
   errorMessage: "",
 
@@ -95,6 +97,7 @@ export const useBoardStore = create((set, get) => ({
       highlightedEdgeIds: [],
       simulatedNodeIds: [],
       simulatedEdgeIds: [],
+      chaosReport: null,
       saveStatus: "saved",
       errorMessage: ""
     });
@@ -112,6 +115,7 @@ export const useBoardStore = create((set, get) => ({
       highlightedEdgeIds: [],
       simulatedNodeIds: [],
       simulatedEdgeIds: [],
+      chaosReport: null,
       saveStatus: "saved",
       errorMessage: ""
     }),
@@ -483,6 +487,148 @@ export const useBoardStore = create((set, get) => ({
 
   setSimulationState: (nodeIds = [], edgeIds = []) => {
     set({ simulatedNodeIds: nodeIds, simulatedEdgeIds: edgeIds });
+  },
+
+  runChaosOnNode: (nodeId) => {
+    const { nodes, edges } = get();
+    const report = analyzeChaosFailure({ nodes, edges, killedNodeId: nodeId });
+    if (!report) return null;
+    set({
+      chaosReport: report,
+      highlightedNodeIds: [report.killedNodeId, ...report.impactedNodeIds],
+      highlightedEdgeIds: report.impactedEdgeIds,
+      simulatedNodeIds: report.healthyNodeIds,
+      simulatedEdgeIds: []
+    });
+    return report;
+  },
+
+  clearChaos: () => {
+    set({
+      chaosReport: null,
+      highlightedNodeIds: [],
+      highlightedEdgeIds: [],
+      simulatedNodeIds: [],
+      simulatedEdgeIds: []
+    });
+  },
+
+  alignSelectedNodes: (mode) => {
+    if (!get().canEdit()) return;
+    const selected = get().nodes.filter((n) => n.selected && n.type !== "cloudZone");
+    if (selected.length < 2) return;
+
+    get().pushHistory();
+    const xs = selected.map((n) => n.position.x);
+    const ys = selected.map((n) => n.position.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const avgX = Math.round((minX + maxX) / 2);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const avgY = Math.round((minY + maxY) / 2);
+
+    const nextPosMap = new Map();
+    if (mode === "left") selected.forEach((n) => nextPosMap.set(n.id, { x: minX, y: n.position.y }));
+    else if (mode === "right") selected.forEach((n) => nextPosMap.set(n.id, { x: maxX, y: n.position.y }));
+    else if (mode === "centerX") selected.forEach((n) => nextPosMap.set(n.id, { x: avgX, y: n.position.y }));
+    else if (mode === "top") selected.forEach((n) => nextPosMap.set(n.id, { x: n.position.x, y: minY }));
+    else if (mode === "centerY") selected.forEach((n) => nextPosMap.set(n.id, { x: n.position.x, y: avgY }));
+    else if (mode === "distributeH" && selected.length >= 3) {
+      const sorted = [...selected].sort((a, b) => a.position.x - b.position.x);
+      const step = Math.max(240, Math.round((maxX - minX) / (sorted.length - 1)));
+      sorted.forEach((n, idx) =>
+        nextPosMap.set(n.id, { x: sorted[0].position.x + idx * step, y: n.position.y })
+      );
+    } else if (mode === "distributeV" && selected.length >= 3) {
+      const sorted = [...selected].sort((a, b) => a.position.y - b.position.y);
+      const step = Math.max(120, Math.round((maxY - minY) / (sorted.length - 1)));
+      sorted.forEach((n, idx) =>
+        nextPosMap.set(n.id, { x: n.position.x, y: sorted[0].position.y + idx * step })
+      );
+    }
+
+    if (nextPosMap.size === 0) return;
+
+    const nextNodes = get().nodes.map((n) =>
+      nextPosMap.has(n.id) ? { ...n, position: nextPosMap.get(n.id) } : n
+    );
+    set((s) => ({
+      nodes: nextNodes,
+      staticAnalysis: analyzeGraph(nextNodes, s.edges),
+      saveStatus: "dirty"
+    }));
+    const board = get().board;
+    if (board?.roomId) {
+      const moves = Array.from(nextPosMap.entries()).map(([id, position]) => ({ id, position }));
+      emitCanvasDelta(board.roomId, board.version || 1, "node-move", { moves });
+    }
+  },
+
+  wrapSelectedInZone: (zoneLabel = "Private VPC Subnet") => {
+    if (!get().canEdit()) return null;
+    if (get().nodes.length >= LIMITS.MAX_NODES_PER_BOARD) return null;
+    const selected = get().nodes.filter((n) => n.selected && n.type !== "cloudZone" && !n.parentId);
+    if (selected.length < 1) return null;
+
+    get().pushHistory();
+    const padX = 40;
+    const padTop = 58;
+    const padBottom = 40;
+    const minX = Math.min(...selected.map((n) => n.position.x));
+    const minY = Math.min(...selected.map((n) => n.position.y));
+    const maxX = Math.max(...selected.map((n) => n.position.x + (n.measured?.width || 220)));
+    const maxY = Math.max(...selected.map((n) => n.position.y + (n.measured?.height || 86)));
+
+    const zoneX = Math.round(minX - padX);
+    const zoneY = Math.round(minY - padTop);
+    const width = Math.max(320, Math.round(maxX - minX + padX * 2));
+    const height = Math.max(200, Math.round(maxY - minY + padTop + padBottom));
+
+    const zoneId = makeId("zone");
+    const zoneNode = {
+      id: zoneId,
+      type: "cloudZone",
+      position: { x: zoneX, y: zoneY },
+      style: { width, height },
+      data: {
+        label: zoneLabel,
+        archType: NODE_TYPES.ZONE,
+        tag: "SUBNET · VPC",
+        notes: ""
+      }
+    };
+
+    const selectedSet = new Set(selected.map((n) => n.id));
+    const updatedNodes = get().nodes.map((n) => {
+      if (!selectedSet.has(n.id)) return n;
+      return {
+        ...n,
+        selected: false,
+        parentId: zoneId,
+        extent: "parent",
+        position: {
+          x: Math.round(n.position.x - zoneX),
+          y: Math.round(n.position.y - zoneY)
+        }
+      };
+    });
+
+    const nextNodes = sortNodesZonesFirst([zoneNode, ...updatedNodes]);
+    set((s) => ({
+      nodes: nextNodes,
+      staticAnalysis: analyzeGraph(nextNodes, s.edges),
+      saveStatus: "dirty"
+    }));
+
+    const board = get().board;
+    if (board?.roomId) {
+      emitCanvasDelta(board.roomId, board.version || 1, "batch-sync", {
+        nodes: nextNodes.map(sanitizeNodeForServer),
+        edges: get().edges.map(sanitizeEdgeForServer)
+      });
+    }
+    return zoneNode;
   },
 
   updateNodeData: (nodeId, partialData) => {

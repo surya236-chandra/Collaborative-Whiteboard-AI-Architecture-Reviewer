@@ -18,6 +18,8 @@ export async function listSnapshots(req, res, next) {
         version: s.version,
         nodeCount: (s.nodes || []).length,
         edgeCount: (s.edges || []).length,
+        nodes: s.nodes || [],
+        edges: s.edges || [],
         createdBy: s.createdBy
           ? { id: s.createdBy._id.toString(), name: s.createdBy.name, avatarColor: s.createdBy.avatarColor }
           : null,

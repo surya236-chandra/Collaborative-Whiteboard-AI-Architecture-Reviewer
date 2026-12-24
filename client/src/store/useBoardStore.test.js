@@ -82,4 +82,30 @@ describe("useBoardStore Phase 2 Undo/Redo & Static Linter (TC-SYNC-03)", () => {
     useBoardStore.getState().undo();
     expect(useBoardStore.getState().nodes).toHaveLength(3);
   });
+
+  it("aligns multi-selected nodes, wraps them in a Cloud VPC Zone, and runs Chaos blast-radius tests", () => {
+    const n1 = useBoardStore.getState().addNode(NODE_TYPES.CLIENT, { x: 40, y: 100 });
+    const n2 = useBoardStore.getState().addConnectedNode(n1.id, NODE_TYPES.SERVER, "HTTPS");
+    const n3 = useBoardStore.getState().addConnectedNode(n2.id, NODE_TYPES.DATABASE, "SQL");
+
+    // Select n2 & n3 and align left
+    useBoardStore.setState((s) => ({
+      nodes: s.nodes.map((n) => (n.id === n2.id || n.id === n3.id ? { ...n, selected: true } : n))
+    }));
+    useBoardStore.getState().alignSelectedNodes("left");
+    const aligned = useBoardStore.getState().nodes;
+    const pos2 = aligned.find((n) => n.id === n2.id).position.x;
+    const pos3 = aligned.find((n) => n.id === n3.id).position.x;
+    expect(pos2).toBe(pos3);
+
+    // Wrap selected in Cloud VPC Zone (sorted first per PIT-05!)
+    const zone = useBoardStore.getState().wrapSelectedInZone("App Subnet");
+    expect(zone).toBeTruthy();
+    expect(useBoardStore.getState().nodes[0].type).toBe("cloudZone");
+
+    // Chaos kill middle server -> downstream DB impacted
+    const report = useBoardStore.getState().runChaosOnNode(n2.id);
+    expect(report.impactedNodeIds).toContain(n3.id);
+    expect(report.outagePct).toBeGreaterThan(50);
+  });
 });

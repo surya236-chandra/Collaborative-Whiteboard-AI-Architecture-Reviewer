@@ -135,7 +135,7 @@ function preNormalizeReviewPayload(raw) {
   };
 }
 
-function sanitizePatch(patch, validNodeIds, validEdgeIds) {
+export function sanitizePatch(patch, validNodeIds, validEdgeIds) {
   if (!patch || !Array.isArray(patch.operations)) return null;
 
   const tempIds = new Set();
