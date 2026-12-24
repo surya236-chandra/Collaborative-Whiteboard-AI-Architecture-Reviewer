@@ -8,6 +8,132 @@ import {
 import { logger } from "../config/logger.js";
 
 const ALLOWED_ARCH_TYPES = new Set(NODE_TYPE_LIST);
+const SUPPORTED_PATCH_OPS = new Set(["addNode", "addEdge", "removeEdge", "updateNode"]);
+
+function normalizeSeverity(raw) {
+  const s = String(raw || "medium").trim().toLowerCase();
+  if (["high", "critical", "severe", "blocker", "p0", "p1"].includes(s)) return "high";
+  if (["low", "minor", "info", "informational", "p3"].includes(s)) return "low";
+  return "medium";
+}
+
+function normalizeCategory(raw) {
+  const c = String(raw || "reliability").trim().toLowerCase();
+  if (c.includes("secur") || c.includes("auth") || c.includes("privac")) return "security";
+  if (c.includes("scal")) return "scalability";
+  if (c.includes("perf") || c.includes("laten") || c.includes("cach") || c.includes("through")) {
+    return "performance";
+  }
+  if (c.includes("maint") || c.includes("clean") || c.includes("code") || c.includes("ops")) {
+    return "maintainability";
+  }
+  return "reliability";
+}
+
+function preNormalizeReviewPayload(raw) {
+  if (!raw || typeof raw !== "object") return raw;
+
+  const issues = Array.isArray(raw.issues)
+    ? raw.issues
+        .filter((i) => i && typeof i === "object")
+        .slice(0, 12)
+        .map((i, idx) => ({
+          id: String(i.id || `iss_${idx + 1}`).slice(0, 64),
+          severity: normalizeSeverity(i.severity),
+          category: normalizeCategory(i.category),
+          title: String(i.title || "Architectural finding").slice(0, 140),
+          description: String(i.description || i.details || "See recommendation.").slice(0, 600),
+          recommendation: String(i.recommendation || i.fix || "Refactor affected tier.").slice(0, 600),
+          affectedNodeIds: Array.isArray(i.affectedNodeIds)
+            ? i.affectedNodeIds.map((x) => String(x)).filter(Boolean)
+            : [],
+          affectedEdgeIds: Array.isArray(i.affectedEdgeIds)
+            ? i.affectedEdgeIds.map((x) => String(x)).filter(Boolean)
+            : []
+        }))
+    : [];
+
+  const suggestedPatches = Array.isArray(raw.suggestedPatches)
+    ? raw.suggestedPatches
+        .filter((p) => p && typeof p === "object" && Array.isArray(p.operations))
+        .slice(0, 5)
+        .map((p, idx) => {
+          const ops = p.operations
+            .filter((op) => op && typeof op === "object" && SUPPORTED_PATCH_OPS.has(op.op))
+            .map((op) => {
+              if (op.op === "addNode") {
+                const rawType = String(op.archType || "server").trim().toLowerCase();
+                return {
+                  op: "addNode",
+                  tempId: String(op.tempId || `tmp_${idx}_${Math.random().toString(36).slice(2, 6)}`),
+                  archType: ALLOWED_ARCH_TYPES.has(rawType) ? rawType : NODE_TYPES.SERVER,
+                  label: String(op.label || "New Service").slice(0, 80),
+                  ...(op.notes ? { notes: String(op.notes).slice(0, 400) } : {}),
+                  ...(op.nearNodeId ? { nearNodeId: String(op.nearNodeId) } : {})
+                };
+              }
+              if (op.op === "addEdge") {
+                return {
+                  op: "addEdge",
+                  source: String(op.source || ""),
+                  target: String(op.target || ""),
+                  ...(op.label ? { label: String(op.label).slice(0, 60) } : {})
+                };
+              }
+              if (op.op === "removeEdge") {
+                return { op: "removeEdge", edgeId: String(op.edgeId || "") };
+              }
+              return {
+                op: "updateNode",
+                nodeId: String(op.nodeId || ""),
+                ...(op.label ? { label: String(op.label).slice(0, 80) } : {}),
+                ...(op.notes ? { notes: String(op.notes).slice(0, 400) } : {})
+              };
+            })
+            .filter((op) => {
+              if (op.op === "addEdge") return Boolean(op.source && op.target);
+              if (op.op === "removeEdge") return Boolean(op.edgeId);
+              if (op.op === "updateNode") return Boolean(op.nodeId);
+              return true;
+            });
+
+          return {
+            id: String(p.id || `patch_${idx + 1}`).slice(0, 64),
+            title: String(p.title || "Apply Architecture Patch").slice(0, 120),
+            rationale: String(p.rationale || "Improves topology resilience.").slice(0, 300),
+            operations: ops
+          };
+        })
+        .filter((p) => p.operations.length > 0)
+    : [];
+
+  const bp =
+    raw.boilerplateCode && typeof raw.boilerplateCode === "object"
+      ? {
+          language: String(raw.boilerplateCode.language || "javascript").slice(0, 30),
+          filename: String(raw.boilerplateCode.filename || "starter.js").slice(0, 80),
+          code: String(raw.boilerplateCode.code || "// Architecture starter").slice(0, 8000)
+        }
+      : {
+          language: "javascript",
+          filename: "starter.js",
+          code:
+            typeof raw.boilerplateCode === "string"
+              ? raw.boilerplateCode.slice(0, 8000)
+              : "// Architecture starter"
+        };
+
+  return {
+    score: Math.max(0, Math.min(100, Math.round(Number(raw.score ?? 50) || 50))),
+    summary: String(raw.summary || "Architecture review completed.").slice(0, 1000),
+    strengths: Array.isArray(raw.strengths)
+      ? raw.strengths.map((s) => String(s)).filter(Boolean).slice(0, 8)
+      : [],
+    issues,
+    suggestedPatches,
+    boilerplateCode: bp
+  };
+}
 
 function sanitizePatch(patch, validNodeIds, validEdgeIds) {
   if (!patch || !Array.isArray(patch.operations)) return null;
@@ -61,7 +187,8 @@ function sanitizePatch(patch, validNodeIds, validEdgeIds) {
 }
 
 export function validateAndGroundReview(rawPayload, { nodes = [], edges = [], analysis }) {
-  const parsed = AIReviewResponseSchema.safeParse(rawPayload);
+  const normalized = preNormalizeReviewPayload(rawPayload);
+  const parsed = AIReviewResponseSchema.safeParse(normalized);
   if (!parsed.success) {
     throw new Error(
       `AI review failed schema validation: ${parsed.error.issues.map((i) => i.message).join("; ")}`
