@@ -342,6 +342,9 @@ export function attachSockets(httpServer, expressApp) {
 
       scheduleFlush(roomId);
 
+      // Acknowledge authoritative version back to sender so debounced REST autosave never hits false 409 conflicts
+      socket.emit("delta-ack", { roomId, version: state.version });
+
       // Broadcast authoritative delta to all peers in the room
       socket.to(roomId).emit("canvas-delta", {
         roomId,

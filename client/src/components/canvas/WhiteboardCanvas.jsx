@@ -18,7 +18,7 @@ import {
   emitViewportSync,
   getBoardSocket
 } from "../../services/socket.js";
-import { computeAutoLayout } from "../../utils/autoLayout.js";
+import { computeAutoLayout, normalizeEdgesForDirection } from "../../utils/autoLayout.js";
 import {
   copyBoardMermaid,
   exportBoardDockerCompose,
@@ -291,8 +291,9 @@ export function WhiteboardCanvas({
   const handleAutoLayout = useCallback(
     (dir = "LR") => {
       const laidOut = computeAutoLayout(nodes, edges, dir);
-      setGraph(laidOut, edges);
-      window.setTimeout(() => fitView({ padding: 0.2, duration: 380 }), 40);
+      const routedEdges = normalizeEdgesForDirection(edges, dir);
+      setGraph(laidOut, routedEdges);
+      window.setTimeout(() => fitView({ padding: 0.22, duration: 380 }), 40);
     },
     [nodes, edges, setGraph, fitView]
   );

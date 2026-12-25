@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Loader2, Sparkles, Wand2, X } from "lucide-react";
 import { api } from "../../services/api.js";
 import { useBoardStore } from "../../store/useBoardStore.js";
-import { computeAutoLayout } from "../../utils/autoLayout.js";
+import { computeAutoLayout, normalizeEdgesForDirection } from "../../utils/autoLayout.js";
 
 const EXAMPLES = [
   "Design a scalable URL shortener for 10M daily active users with Redis caching and analytics queue",
@@ -36,7 +36,8 @@ export function GenerateDiagramModal({ open, onClose, onGenerated }) {
         prompt: clean
       });
       const laidOutNodes = computeAutoLayout(data.nodes || [], data.edges || [], "LR");
-      setGraph(laidOutNodes, data.edges || []);
+      const routedEdges = normalizeEdgesForDirection(data.edges || [], "LR");
+      setGraph(laidOutNodes, routedEdges);
       onGenerated?.();
       setPrompt("");
       onClose();
@@ -60,7 +61,7 @@ export function GenerateDiagramModal({ open, onClose, onGenerated }) {
           <div>
             <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-[0.2em] text-sea">
               <Wand2 className="h-3.5 w-3.5" />
-              <span>TEXT-TO-ARCHITECTURE // GEMINI 2.5</span>
+              <span>TEXT-TO-ARCHITECTURE // GEMINI 3.5</span>
             </div>
             <h2 className="mt-1 font-serif text-3xl text-ink">Describe → Draw</h2>
           </div>

@@ -326,16 +326,19 @@ export const useBoardStore = create((set, get) => ({
 
     const meta = NODE_META[targetArchType] || NODE_META.server;
     const isZone = targetArchType === NODE_TYPES.ZONE;
-    // Stagger vertically when the source already has outgoing edges so nodes never overlap
+    // Stagger vertically when the source already has outgoing edges so nodes & labels never overlap
     const siblingCount = get().edges.filter((e) => e.source === sourceNodeId).length;
-    const yOffset = siblingCount === 0 ? 0 : (siblingCount % 2 === 1 ? 1 : -1) * Math.ceil(siblingCount / 2) * 115;
+    const yOffset =
+      siblingCount === 0
+        ? 0
+        : (siblingCount % 2 === 1 ? 1 : -1) * Math.ceil(siblingCount / 2) * 150;
 
     const newNode = {
       id: makeId(isZone ? "zone" : "n"),
       type: isZone ? "cloudZone" : "archNode",
       selected: true,
       position: {
-        x: Math.round((sourceNode.position.x + 280) / 16) * 16,
+        x: Math.round((sourceNode.position.x + 390) / 16) * 16,
         y: Math.round((sourceNode.position.y + yOffset) / 16) * 16
       },
       ...(isZone ? { style: { width: 420, height: 280 } } : {}),

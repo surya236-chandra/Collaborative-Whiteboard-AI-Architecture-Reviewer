@@ -27,7 +27,7 @@ export function CollaboratorBar() {
       {/* Connection State Indicator */}
       <span
         title={`Realtime sync: ${connectionStatus}`}
-        className="hidden items-center gap-1.5 rounded-[2px] border border-[var(--border-hairline)] bg-surface px-2 py-1 font-mono text-[10px] font-semibold tracking-[0.12em] text-ink xl:inline-flex"
+        className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[var(--border-hairline)] bg-surface px-2 py-1 font-mono text-[10px] font-semibold tracking-[0.12em] text-ink xl:inline-flex"
       >
         <span
           className={`h-2 w-2 rounded-full ${
