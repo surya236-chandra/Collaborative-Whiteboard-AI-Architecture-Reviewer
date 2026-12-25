@@ -35,6 +35,14 @@ const ICON_MAP = {
 };
 
 const TIERS = ["Edge", "Compute", "Data", "Async & AI", "Annotations"];
+const TIER_PILLS = [
+  { id: "ALL", label: "ALL" },
+  { id: "Edge", label: "EDGE" },
+  { id: "Compute", label: "API" },
+  { id: "Data", label: "DATA" },
+  { id: "Async & AI", label: "AI" },
+  { id: "Annotations", label: "VPC" }
+];
 
 export function NodePalette({ onAddNode }) {
   const canEdit = useBoardStore((s) => s.canEdit());
@@ -42,6 +50,7 @@ export function NodePalette({ onAddNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [tab, setTab] = useState("nodes"); // nodes | templates
   const [query, setQuery] = useState("");
+  const [activeTier, setActiveTier] = useState("ALL");
 
   function handleDragStart(e, archType) {
     e.dataTransfer.setData("application/archboard-node", archType);
@@ -96,30 +105,50 @@ export function NodePalette({ onAddNode }) {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-2.5">
+      <div className="no-scrollbar relative flex-1 overflow-y-auto p-2.5">
         {tab === "nodes" ? (
           <div className="space-y-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter components..."
-                aria-label="Filter components"
-                className="w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1.5 pl-8 pr-7 font-mono text-[10px] text-ink outline-none focus:border-sea"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label="Clear filter"
-                  className="absolute right-2 top-2 text-muted hover:text-ink"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Filter components..."
+                  aria-label="Filter components"
+                  className="w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1.5 pl-8 pr-7 font-mono text-[10px] text-ink outline-none focus:border-sea"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear filter"
+                    className="absolute right-2 top-2 text-muted hover:text-ink"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+
+              {/* 1-Click Tier Filter Pills — zero scrolling required */}
+              <div className="flex flex-wrap gap-1">
+                {TIER_PILLS.map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setActiveTier(pill.id)}
+                    className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider transition ${
+                      activeTier === pill.id
+                        ? "border-sea bg-sea/15 text-sea"
+                        : "border-[var(--border-hairline)] text-muted hover:border-[var(--border-strong)] hover:text-ink"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            {TIERS.map((tier) => {
+            {TIERS.filter((tier) => activeTier === "ALL" || activeTier === tier).map((tier) => {
               const q = query.trim().toLowerCase();
               const items = NODE_TYPE_LIST.filter((t) => {
                 const m = NODE_META[t];
