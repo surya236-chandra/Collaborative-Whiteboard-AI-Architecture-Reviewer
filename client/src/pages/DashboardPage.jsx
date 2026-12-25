@@ -95,6 +95,7 @@ export function DashboardPage() {
   const [boards, setBoards] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [confirmDeleteRoomId, setConfirmDeleteRoomId] = useState("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [verifyCode, setVerifyCode] = useState("");
@@ -135,6 +136,14 @@ export function DashboardPage() {
 
   async function handleDeleteBoard(e, roomId) {
     e.stopPropagation();
+    if (confirmDeleteRoomId !== roomId) {
+      setConfirmDeleteRoomId(roomId);
+      window.setTimeout(() => {
+        setConfirmDeleteRoomId((cur) => (cur === roomId ? "" : cur));
+      }, 3000);
+      return;
+    }
+    setConfirmDeleteRoomId("");
     try {
       await api.delete(`/api/boards/${roomId}`);
       setBoards((prev) => prev.filter((b) => b.roomId !== roomId));
@@ -218,9 +227,20 @@ export function DashboardPage() {
               {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{isDark ? "PARCHMENT" : "ABYSSAL"}</span>
             </button>
-            <span className="hidden font-mono text-[11px] font-medium tracking-[0.14em] text-muted sm:inline">
-              {user?.name?.toUpperCase()}
-            </span>
+            <button
+              type="button"
+              onClick={() => navigate("/profile")}
+              title="Manage your profile, quotas & security"
+              className="inline-flex items-center gap-2 rounded-[2px] border border-[var(--border-strong)] bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-ink transition hover:border-sea hover:text-sea"
+            >
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: user?.avatarColor || "#4DD2C6" }}
+              />
+              <span className="hidden max-w-[130px] truncate sm:inline">
+                {user?.name?.toUpperCase() || "PROFILE"}
+              </span>
+            </button>
             <button
               onClick={async () => {
                 await logout();
@@ -408,9 +428,22 @@ export function DashboardPage() {
                         <button
                           onClick={(e) => handleDeleteBoard(e, board.roomId)}
                           aria-label={`Delete ${board.title}`}
-                          className="p-1.5 text-muted transition hover:text-vermilion"
+                          title={
+                            confirmDeleteRoomId === board.roomId
+                              ? "Click again to permanently delete"
+                              : "Delete blueprint"
+                          }
+                          className={`rounded-[2px] px-2 py-1 font-mono text-[10px] font-semibold transition ${
+                            confirmDeleteRoomId === board.roomId
+                              ? "bg-vermilion text-white"
+                              : "p-1.5 text-muted hover:text-vermilion"
+                          }`}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          {confirmDeleteRoomId === board.roomId ? (
+                            "DELETE?"
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
                         </button>
                       )}
                     </div>

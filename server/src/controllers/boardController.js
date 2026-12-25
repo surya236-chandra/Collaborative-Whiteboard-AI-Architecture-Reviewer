@@ -26,7 +26,7 @@ function formatBoardFull(board, role) {
           email: board.owner.email,
           avatarColor: board.owner.avatarColor
         }
-      : { id: board.owner.toString() },
+      : { id: board.owner ? board.owner.toString() : "deleted", name: "Former User", avatarColor: "#94A3B8" },
     collaborators: (board.collaborators || []).map((c) => ({
       user: c.user?._id
         ? {
@@ -76,11 +76,13 @@ export async function listBoards(req, res, next) {
       })),
       lastReviewScore: b.lastReviewScore,
       templateId: b.templateId,
-      owner: {
-        id: b.owner._id.toString(),
-        name: b.owner.name,
-        avatarColor: b.owner.avatarColor
-      },
+      owner: b.owner?._id
+        ? {
+            id: b.owner._id.toString(),
+            name: b.owner.name,
+            avatarColor: b.owner.avatarColor
+          }
+        : { id: b.owner ? b.owner.toString() : "deleted", name: "Former User", avatarColor: "#94A3B8" },
       collaboratorCount: (b.collaborators || []).length,
       updatedAt: b.updatedAt
     }));
@@ -161,6 +163,10 @@ export async function updateBoard(req, res, next) {
         .populate("owner", "name email avatarColor")
         .populate("collaborators.user", "name email avatarColor");
 
+      if (!latest) {
+        return next(new AppError(404, "BOARD_NOT_FOUND", "Board was deleted by its owner"));
+      }
+
       return res.status(409).json({
         error: {
           code: "VERSION_CONFLICT",
@@ -206,6 +212,9 @@ export async function updateSharing(req, res, next) {
       if (!targetUser) {
         return next(new AppError(404, "USER_NOT_FOUND", "No registered user found with that email"));
       }
+      if (targetUser.isSuspended) {
+        return next(new AppError(400, "INVALID_COLLABORATOR", "Cannot invite a suspended account"));
+      }
       if (targetUser._id.toString() === req.user.id) {
         return next(new AppError(400, "INVALID_COLLABORATOR", "Board owner already has full access"));
       }
@@ -216,6 +225,11 @@ export async function updateSharing(req, res, next) {
       if (existing) {
         existing.role = addCollaborator.role;
       } else {
+        if (board.collaborators.length >= 25) {
+          return next(
+            new AppError(400, "COLLABORATOR_LIMIT", "Maximum 25 collaborators per board reached")
+          );
+        }
         board.collaborators.push({ user: targetUser._id, role: addCollaborator.role });
       }
     }

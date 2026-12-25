@@ -17,6 +17,9 @@ const BoardPage = lazy(() =>
 const AdminPage = lazy(() =>
   import("./pages/AdminPage.jsx").then((m) => ({ default: m.AdminPage }))
 );
+const ProfilePage = lazy(() =>
+  import("./pages/ProfilePage.jsx").then((m) => ({ default: m.ProfilePage }))
+);
 
 function RouteFallback() {
   return (
@@ -56,6 +59,14 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <AdminPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
                 </ProtectedRoute>
               }
             />

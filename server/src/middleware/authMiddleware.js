@@ -32,9 +32,23 @@ function hydrateRequestUser(user, jti = null) {
       totalAiGenerates: user.usage?.totalAiGenerates ?? 0
     },
     avatarColor: user.avatarColor,
+    headline: user.headline || "",
+    bio: user.bio || "",
+    githubUrl: user.githubUrl || "",
+    websiteUrl: user.websiteUrl || "",
+    preferredTheme: user.preferredTheme || "dark",
     isDemo: Boolean(user.isDemo),
+    createdAt: user.createdAt,
     jti
   };
+}
+
+function isTokenInvalidatedByTimestamp(decoded, tokenValidAfter) {
+  if (!tokenValidAfter || !decoded?.iat) return false;
+  // Compare at second precision because JWT iat is whole seconds
+  const issuedMs = decoded.iat * 1000;
+  const cutoffMs = Math.floor(new Date(tokenValidAfter).getTime() / 1000) * 1000;
+  return issuedMs < cutoffMs;
 }
 
 export async function requireAuth(req, _res, next) {
@@ -67,6 +81,12 @@ export async function requireAuth(req, _res, next) {
     if (user.isSuspended) {
       return next(
         new AppError(403, "ACCOUNT_SUSPENDED", "This account has been suspended by an administrator")
+      );
+    }
+
+    if (isTokenInvalidatedByTimestamp(decoded, user.tokenValidAfter)) {
+      return next(
+        new AppError(401, "SESSION_INVALIDATED", "Session was invalidated; please sign in again")
       );
     }
 
@@ -103,7 +123,7 @@ export async function optionalAuth(req, _res, next) {
         return next();
       }
       const user = await User.findById(decoded.sub).lean();
-      if (user && !user.isSuspended) {
+      if (user && !user.isSuspended && !isTokenInvalidatedByTimestamp(decoded, user.tokenValidAfter)) {
         req.user = hydrateRequestUser(user, decoded.jti || null);
       } else {
         req.user = null;

@@ -83,6 +83,48 @@ export const AdminUpdateStatusSchema = z
   })
   .strict();
 
+const safeOptionalHttpUrl = z
+  .string()
+  .trim()
+  .max(200)
+  .refine(
+    (v) => v === "" || /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(v),
+    "URL must start with http:// or https://"
+  );
+
+export const UpdateProfileSchema = z
+  .object({
+    name: z.string().trim().min(2).max(LIMITS.MAX_NAME_LENGTH).optional(),
+    headline: z.string().trim().max(100).optional(),
+    bio: z.string().trim().max(280).optional(),
+    avatarColor: z
+      .string()
+      .trim()
+      .regex(/^#[0-9a-fA-F]{6}$/, "Avatar color must be a valid 6-digit hex color")
+      .optional(),
+    githubUrl: safeOptionalHttpUrl.optional(),
+    websiteUrl: safeOptionalHttpUrl.optional(),
+    preferredTheme: z.enum(["dark", "light"]).optional()
+  })
+  .strict();
+
+export const ChangePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(LIMITS.MAX_PASSWORD_LENGTH),
+    newPassword: z
+      .string()
+      .min(LIMITS.MIN_PASSWORD_LENGTH)
+      .max(LIMITS.MAX_PASSWORD_LENGTH)
+  })
+  .strict();
+
+export const DeleteAccountSchema = z
+  .object({
+    confirmation: z.literal("DELETE"),
+    password: z.string().max(LIMITS.MAX_PASSWORD_LENGTH).optional().default("")
+  })
+  .strict();
+
 export const NodeDataSchema = z.object({
   label: z.string().max(LIMITS.MAX_NODE_LABEL_LENGTH).default(""),
   archType: z.enum(NODE_TYPE_LIST),

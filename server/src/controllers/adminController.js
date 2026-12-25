@@ -152,6 +152,7 @@ export async function updateUserStatus(req, res, next) {
       user.isSuspended = req.body.isSuspended;
       if (req.body.isSuspended) {
         user.refreshTokenHash = null;
+        user.tokenValidAfter = new Date();
       }
     }
     if (typeof req.body.isEmailVerified === "boolean") {

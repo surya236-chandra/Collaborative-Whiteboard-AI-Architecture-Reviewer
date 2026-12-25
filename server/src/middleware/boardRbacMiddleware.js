@@ -10,10 +10,15 @@ const ROLE_WEIGHT = {
 export function resolveBoardRole(board, userId) {
   if (!board) return null;
   if (userId) {
-    const ownerId = board.owner?._id ? board.owner._id.toString() : board.owner.toString();
-    if (ownerId === userId) return "owner";
+    const ownerId = board.owner?._id
+      ? board.owner._id.toString()
+      : board.owner
+        ? board.owner.toString()
+        : null;
+    if (ownerId && ownerId === userId) return "owner";
 
     const collab = (board.collaborators || []).find((c) => {
+      if (!c?.user) return false;
       const cid = c.user?._id ? c.user._id.toString() : c.user.toString();
       return cid === userId;
     });

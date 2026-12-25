@@ -68,6 +68,35 @@ const userSchema = new mongoose.Schema(
       required: true,
       default: () => AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)]
     },
+    headline: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 100
+    },
+    bio: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 280
+    },
+    githubUrl: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 200
+    },
+    websiteUrl: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: 200
+    },
+    preferredTheme: {
+      type: String,
+      enum: ["dark", "light"],
+      default: "dark"
+    },
     isDemo: {
       type: Boolean,
       default: false,
@@ -77,6 +106,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
       select: false
+    },
+    tokenValidAfter: {
+      type: Date,
+      default: null
     },
     demoExpiresAt: {
       type: Date,
@@ -108,6 +141,11 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
       lastActiveAt: this.usage?.lastActiveAt ?? this.updatedAt
     },
     avatarColor: this.avatarColor,
+    headline: this.headline || "",
+    bio: this.bio || "",
+    githubUrl: this.githubUrl || "",
+    websiteUrl: this.websiteUrl || "",
+    preferredTheme: this.preferredTheme || "dark",
     isDemo: this.isDemo,
     createdAt: this.createdAt
   };

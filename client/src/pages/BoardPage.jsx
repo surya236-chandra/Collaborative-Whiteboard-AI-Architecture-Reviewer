@@ -188,6 +188,17 @@ export function BoardPage() {
     return () => window.clearTimeout(timer);
   }, [saveStatus, canEdit, saveBoard]);
 
+  // EDGE-08: Warn before closing/refreshing tab when unsaved canvas edits exist
+  useEffect(() => {
+    if (saveStatus !== "dirty" || !canEdit) return undefined;
+    function onBeforeUnload(e) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [saveStatus, canEdit]);
+
   async function handleCopyInvite() {
     await navigator.clipboard?.writeText(window.location.href);
     setCopiedLink(true);

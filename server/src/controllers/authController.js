@@ -6,6 +6,8 @@ import { AVATAR_COLORS } from "@archboard/shared";
 import { getEnv } from "../config/env.js";
 import { User } from "../models/User.js";
 import { Board } from "../models/Board.js";
+import { BoardSnapshot } from "../models/BoardSnapshot.js";
+import { Review } from "../models/Review.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { provisionIsolatedDemoUser } from "../services/demoSeedService.js";
 import { redisService } from "../services/redisService.js";
@@ -369,21 +371,227 @@ export async function logout(req, res, next) {
 
 export async function me(req, res, next) {
   try {
-    const [boardsOwned, aiReviewsUsedThisHour, aiGeneratesUsedThisHour] = await Promise.all([
-      Board.countDocuments({ owner: req.user.id }),
-      redisService.getNumber(`quota:review:${req.user.id}`),
-      redisService.getNumber(`quota:generate:${req.user.id}`)
-    ]);
+    const [boardsOwned, sharedBoardsCount, aiReviewsUsedThisHour, aiGeneratesUsedThisHour] =
+      await Promise.all([
+        Board.countDocuments({ owner: req.user.id }),
+        Board.countDocuments({ "collaborators.user": req.user.id }),
+        redisService.getNumber(`quota:review:${req.user.id}`),
+        redisService.getNumber(`quota:generate:${req.user.id}`)
+      ]);
 
     return res.status(200).json({
       user: req.user,
       liveUsage: {
         boardsOwned,
+        sharedBoardsCount,
         aiReviewsUsedThisHour,
         aiGeneratesUsedThisHour,
         redis: redisService.getStatus()
       }
     });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function updateProfile(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return next(new AppError(404, "USER_NOT_FOUND", "Account not found"));
+    }
+
+    const fields = ["name", "headline", "bio", "avatarColor", "githubUrl", "websiteUrl", "preferredTheme"];
+    for (const field of fields) {
+      if (req.body[field] !== undefined) {
+        user[field] = req.body[field];
+      }
+    }
+    await user.save();
+
+    return res.status(200).json({
+      message: "Profile updated successfully",
+      user: user.toSafeJSON()
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function changePassword(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id).select("+passwordHash +refreshTokenHash");
+    if (!user) {
+      return next(new AppError(404, "USER_NOT_FOUND", "Account not found"));
+    }
+    if (user.isDemo) {
+      return next(
+        new AppError(
+          403,
+          "DEMO_RESTRICTED",
+          "Demo sandbox accounts cannot change password. Register a permanent account instead."
+        )
+      );
+    }
+
+    const { currentPassword, newPassword } = req.body;
+    const matched = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!matched) {
+      return next(new AppError(401, "INVALID_PASSWORD", "Current password is incorrect"));
+    }
+
+    const sameAsOld = await bcrypt.compare(newPassword, user.passwordHash);
+    if (sameAsOld) {
+      return next(
+        new AppError(400, "PASSWORD_UNCHANGED", "New password must be different from your current password")
+      );
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    // Invalidate all prior access tokens across other devices (1s back-offset so freshly signed token below stays valid)
+    const nowSec = Math.floor(Date.now() / 1000);
+    user.tokenValidAfter = new Date(nowSec * 1000);
+
+    // Issue fresh rotated session for the active browser
+    const session = await issueSession(user, res);
+
+    await recordAuditEvent({
+      action: "USER_PASSWORD_CHANGED",
+      actorId: user._id,
+      actorEmail: user.email,
+      targetType: "user",
+      targetId: user._id.toString(),
+      summary: `User ${user.email} changed password and invalidated prior sessions`,
+      ip: req.ip
+    });
+
+    return res.status(200).json({
+      message: "Password updated and other sessions signed out",
+      ...session
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function logoutAllDevices(req, res, next) {
+  try {
+    // Advance cutoff by +1 second so even tokens minted in the current second are immediately rejected
+    const cutoff = new Date(Date.now() + 1000);
+    await User.findByIdAndUpdate(req.user.id, {
+      $set: { refreshTokenHash: null, tokenValidAfter: cutoff }
+    });
+    if (req.user.jti) {
+      await redisService.set(`revoked:jti:${req.user.jti}`, "1", 15 * 60);
+    }
+    res.clearCookie(REFRESH_COOKIE_NAME, getClearCookieOptions());
+
+    await recordAuditEvent({
+      action: "USER_LOGOUT_ALL_DEVICES",
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      targetType: "session",
+      targetId: req.user.id,
+      summary: `Signed out all active HTTP & WebSocket sessions for ${req.user.email}`,
+      ip: req.ip
+    });
+
+    return res.status(200).json({ message: "Signed out of all devices successfully" });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function exportAccountData(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return next(new AppError(404, "USER_NOT_FOUND", "Account not found"));
+    }
+
+    const ownedBoards = await Board.find({ owner: req.user.id }).lean();
+    const boardIds = ownedBoards.map((b) => b._id);
+    const reviewCount = await Review.countDocuments({ boardId: { $in: boardIds } });
+
+    return res.status(200).json({
+      exportedAt: new Date().toISOString(),
+      profile: user.toSafeJSON(),
+      stats: {
+        ownedBoardsCount: ownedBoards.length,
+        totalReviewsSaved: reviewCount
+      },
+      boards: ownedBoards.map((b) => ({
+        roomId: b.roomId,
+        title: b.title,
+        version: b.version,
+        isPublicReadOnly: Boolean(b.isPublicReadOnly),
+        nodes: b.nodes || [],
+        edges: b.edges || [],
+        createdAt: b.createdAt,
+        updatedAt: b.updatedAt
+      }))
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function deleteOwnAccount(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id).select("+passwordHash");
+    if (!user) {
+      return next(new AppError(404, "USER_NOT_FOUND", "Account not found"));
+    }
+    if (user.role === "admin") {
+      return next(
+        new AppError(
+          400,
+          "ADMIN_SELF_DELETE_BLOCKED",
+          "Configured administrator account cannot be self-deleted"
+        )
+      );
+    }
+
+    if (!user.isDemo) {
+      if (!req.body.password) {
+        return next(new AppError(400, "PASSWORD_REQUIRED", "Enter your password to confirm account deletion"));
+      }
+      const matched = await bcrypt.compare(req.body.password, user.passwordHash);
+      if (!matched) {
+        return next(new AppError(401, "INVALID_PASSWORD", "Incorrect password"));
+      }
+    }
+
+    const ownedBoards = await Board.find({ owner: user._id }).select("_id").lean();
+    const boardIds = ownedBoards.map((b) => b._id);
+
+    await Promise.all([
+      BoardSnapshot.deleteMany({ boardId: { $in: boardIds } }),
+      Review.deleteMany({ boardId: { $in: boardIds } }),
+      Board.deleteMany({ _id: { $in: boardIds } }),
+      Board.updateMany(
+        { "collaborators.user": user._id },
+        { $pull: { collaborators: { user: user._id } } }
+      ),
+      User.deleteOne({ _id: user._id })
+    ]);
+
+    if (req.user.jti) {
+      await redisService.set(`revoked:jti:${req.user.jti}`, "1", 15 * 60);
+    }
+    res.clearCookie(REFRESH_COOKIE_NAME, getClearCookieOptions());
+
+    await recordAuditEvent({
+      action: "USER_ACCOUNT_DELETED",
+      actorId: null,
+      actorEmail: user.email,
+      targetType: "user",
+      targetId: user._id.toString(),
+      summary: `User ${user.email} self-deleted account and ${boardIds.length} board(s)`,
+      ip: req.ip
+    });
+
+    return res.status(200).json({ message: "Account and all owned blueprints permanently deleted" });
   } catch (err) {
     return next(err);
   }

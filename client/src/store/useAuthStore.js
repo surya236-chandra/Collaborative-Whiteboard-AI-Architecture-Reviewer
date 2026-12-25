@@ -143,6 +143,38 @@ export const useAuthStore = create((set, get) => ({
     } finally {
       set({ user: null, liveUsage: null, accessToken: null });
     }
+  },
+
+  updateProfile: async (payload) => {
+    const { data } = await api.patch("/api/auth/profile", payload);
+    if (data.user?.preferredTheme) {
+      applyThemeToDom(data.user.preferredTheme);
+      set({ user: data.user, theme: data.user.preferredTheme });
+    } else {
+      set({ user: data.user });
+    }
+    return data;
+  },
+
+  changePassword: async ({ currentPassword, newPassword }) => {
+    const { data } = await api.post("/api/auth/change-password", { currentPassword, newPassword });
+    if (data.accessToken && data.user) {
+      set({ user: data.user, accessToken: data.accessToken });
+    }
+    return data;
+  },
+
+  logoutAllDevices: async () => {
+    try {
+      await api.post("/api/auth/logout-all");
+    } finally {
+      set({ user: null, liveUsage: null, accessToken: null });
+    }
+  },
+
+  deleteOwnAccount: async ({ confirmation, password }) => {
+    await api.delete("/api/auth/account", { data: { confirmation, password } });
+    set({ user: null, liveUsage: null, accessToken: null });
   }
 }));
 

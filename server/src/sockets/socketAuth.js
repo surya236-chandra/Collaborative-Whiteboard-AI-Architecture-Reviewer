@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { getEnv } from "../config/env.js";
 import { User } from "../models/User.js";
+import { redisService } from "../services/redisService.js";
 
 export async function socketAuthMiddleware(socket, next) {
   try {
@@ -30,9 +31,25 @@ export async function socketAuthMiddleware(socket, next) {
       return next(new Error("UNAUTHORIZED"));
     }
 
+    // EDGE-01: Reject access tokens revoked via logout in Redis
+    if (decoded.jti) {
+      const revoked = await redisService.get(`revoked:jti:${decoded.jti}`);
+      if (revoked) {
+        return next(new Error("UNAUTHORIZED"));
+      }
+    }
+
     const user = await User.findById(decoded.sub).lean();
-    if (!user) {
+    if (!user || user.isSuspended) {
       return next(new Error("UNAUTHORIZED"));
+    }
+
+    // EDGE-02: Reject tokens issued before password change / sign-out-all-devices
+    if (user.tokenValidAfter && decoded.iat) {
+      const cutoffMs = Math.floor(new Date(user.tokenValidAfter).getTime() / 1000) * 1000;
+      if (decoded.iat * 1000 < cutoffMs) {
+        return next(new Error("UNAUTHORIZED"));
+      }
     }
 
     socket.data.user = {

@@ -36,6 +36,28 @@ export function errorHandler(err, req, res, _next) {
     });
   }
 
+  if (err?.type === "entity.parse.failed" || (err instanceof SyntaxError && err?.status === 400)) {
+    return res.status(400).json({
+      error: {
+        code: "INVALID_JSON",
+        message: "Malformed JSON request body",
+        details: [],
+        requestId: req.requestId || "unknown"
+      }
+    });
+  }
+
+  if (err?.code === 11000) {
+    return res.status(409).json({
+      error: {
+        code: "DUPLICATE_RESOURCE",
+        message: "A record with this unique value already exists",
+        details: [],
+        requestId: req.requestId || "unknown"
+      }
+    });
+  }
+
   if (err?.name === "CastError") {
     return res.status(400).json({
       error: {

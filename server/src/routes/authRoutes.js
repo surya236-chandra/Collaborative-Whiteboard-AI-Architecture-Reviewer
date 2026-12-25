@@ -1,21 +1,29 @@
 import { Router } from "express";
 import {
+  ChangePasswordSchema,
+  DeleteAccountSchema,
   EmailOtpRequestSchema,
   EmailOtpVerifySchema,
   LoginSchema,
-  RegisterSchema
+  RegisterSchema,
+  UpdateProfileSchema
 } from "@archboard/shared";
 import { validateBody } from "../middleware/validateMiddleware.js";
 import { requireAuth } from "../middleware/authMiddleware.js";
 import {
+  changePassword,
+  deleteOwnAccount,
   demoLogin,
+  exportAccountData,
   login,
   logout,
+  logoutAllDevices,
   me,
   refresh,
   register,
   requestEmailOtp,
   resendVerification,
+  updateProfile,
   verifyEmail,
   verifyEmailOtp
 } from "../controllers/authController.js";
@@ -32,7 +40,12 @@ export function createAuthRouter({ authLimiter, demoLimiter }) {
   router.post("/demo", demoLimiter, demoLogin);
   router.post("/refresh", refresh);
   router.post("/logout", requireAuth, logout);
+  router.post("/logout-all", requireAuth, logoutAllDevices);
   router.get("/me", requireAuth, me);
+  router.patch("/profile", requireAuth, validateBody(UpdateProfileSchema), updateProfile);
+  router.post("/change-password", authLimiter, requireAuth, validateBody(ChangePasswordSchema), changePassword);
+  router.get("/export-data", requireAuth, exportAccountData);
+  router.delete("/account", authLimiter, requireAuth, validateBody(DeleteAccountSchema), deleteOwnAccount);
 
   return router;
 }

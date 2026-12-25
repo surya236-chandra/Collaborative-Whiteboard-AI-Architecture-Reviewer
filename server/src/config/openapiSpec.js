@@ -138,6 +138,46 @@ export function buildOpenApiSpec(serverUrl = "https://archboard-api-production.u
           responses: { 200: { description: "Profile + live quota usage" } }
         }
       },
+      "/api/auth/profile": {
+        patch: {
+          tags: ["Auth & Email OTP"],
+          security: [{ BearerAuth: [] }],
+          summary: "Update display name, headline, bio, avatar color, social links, and preferred theme",
+          responses: { 200: { description: "Updated user profile" } }
+        }
+      },
+      "/api/auth/change-password": {
+        post: {
+          tags: ["Auth & Email OTP"],
+          security: [{ BearerAuth: [] }],
+          summary: "Change password and invalidate all prior sessions across devices",
+          responses: { 200: { description: "Password changed with rotated session" } }
+        }
+      },
+      "/api/auth/logout-all": {
+        post: {
+          tags: ["Auth & Email OTP"],
+          security: [{ BearerAuth: [] }],
+          summary: "Sign out of all active HTTP & WebSocket devices via tokenValidAfter + Redis jti revocation",
+          responses: { 200: { description: "All sessions invalidated" } }
+        }
+      },
+      "/api/auth/export-data": {
+        get: {
+          tags: ["Auth & Email OTP"],
+          security: [{ BearerAuth: [] }],
+          summary: "Download full GDPR/portability JSON archive of user profile and owned blueprints",
+          responses: { 200: { description: "JSON account export" } }
+        }
+      },
+      "/api/auth/account": {
+        delete: {
+          tags: ["Auth & Email OTP"],
+          security: [{ BearerAuth: [] }],
+          summary: "Permanently self-delete account and cascade-remove owned boards, snapshots, and reviews",
+          responses: { 200: { description: "Account deleted" } }
+        }
+      },
       "/api/boards": {
         get: {
           tags: ["Boards & RBAC"],
@@ -177,7 +217,7 @@ export function buildOpenApiSpec(serverUrl = "https://archboard-api-production.u
           responses: { 200: { description: "Deleted" } }
         }
       },
-      "/api/boards/{roomId}/share": {
+      "/api/boards/{roomId}/sharing": {
         patch: {
           tags: ["Boards & RBAC"],
           security: [{ BearerAuth: [] }],
