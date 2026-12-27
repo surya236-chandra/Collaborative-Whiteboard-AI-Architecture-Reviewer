@@ -10,11 +10,6 @@ export function UnderwaterMotes({ startYRatio = 0.52, className = "" }) {
       return undefined;
     }
 
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced) return undefined;
-
     let ctx = null;
     try {
       ctx = canvas.getContext("2d");

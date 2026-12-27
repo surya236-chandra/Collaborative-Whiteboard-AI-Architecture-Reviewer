@@ -196,14 +196,10 @@ body {
   animation: radar-pulse 1.9s ease-in-out infinite;
 }
 
+/* Keep data-flow pulse and ambient indicators alive across all devices */
 @media (prefers-reduced-motion: reduce) {
-  .animate-flow-edge,
-  .animate-wave-1,
-  .animate-wave-2,
-  .animate-wave-3,
-  .animate-wave-4,
-  .animate-radar-alert {
-    animation: none !important;
+  .animate-flow-edge {
+    animation: arch-flow-pulse 2.2s linear infinite;
   }
 }
 
