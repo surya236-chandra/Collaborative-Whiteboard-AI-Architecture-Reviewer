@@ -68,7 +68,7 @@ export function AuthPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-canvas text-ink lg:grid-cols-12">
+    <div className="grid min-h-[100dvh] bg-canvas text-ink lg:grid-cols-12">
       {/* Left Full-Bleed Painterly Split Visual */}
       <div className="relative hidden overflow-hidden lg:col-span-6 lg:flex lg:flex-col lg:justify-between">
         <img
@@ -101,30 +101,40 @@ export function AuthPage() {
       </div>
 
       {/* Right Theme-Adaptive Atelier Form */}
-      <div className="abyss-grid-bg relative flex items-center justify-center px-6 py-12 lg:col-span-6">
+      <div className="abyss-grid-bg relative flex flex-col justify-center px-4 py-6 sm:px-6 sm:py-12 lg:col-span-6 lg:items-center">
+        <div className="mb-6 flex w-full items-center justify-between lg:hidden">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.18em] text-muted hover:text-ink"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>BACK TO ATLAS</span>
+          </Link>
+          <button
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-surface px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-ink transition hover:border-sea hover:text-sea"
+          >
+            {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            <span>{theme === "dark" ? "LIGHT" : "DARK"}</span>
+          </button>
+        </div>
+
         <button
           onClick={toggleTheme}
           aria-label="Toggle theme"
-          className="absolute right-6 top-6 inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-ink transition hover:border-sea hover:text-sea"
+          className="absolute right-6 top-6 hidden items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-ink transition hover:border-sea hover:text-sea lg:inline-flex"
         >
           {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           <span>{theme === "dark" ? "PARCHMENT" : "ABYSSAL"}</span>
         </button>
 
-        <div className="w-full max-w-md">
-          <Link
-            to="/"
-            className="mb-8 inline-flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.18em] text-muted hover:text-ink lg:hidden"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>BACK TO ATLAS</span>
-          </Link>
-
-          <div className="border-b border-[var(--border-strong)] pb-5">
-            <div className="font-mono text-[11px] font-semibold tracking-[0.2em] text-sea">
+        <div className="mx-auto w-full max-w-md">
+          <div className="border-b border-[var(--border-strong)] pb-4 sm:pb-5">
+            <div className="font-mono text-[10px] font-semibold tracking-[0.2em] text-sea sm:text-[11px]">
               ARCHBOARD // STUDIO ACCESS
             </div>
-            <h2 className="mt-2 font-serif text-4xl text-ink">
+            <h2 className="mt-2 font-serif text-3xl text-ink sm:text-4xl">
               {mode === "login"
                 ? "Welcome back"
                 : mode === "register"
@@ -132,7 +142,7 @@ export function AuthPage() {
                   : "Email OTP Sign-In"}
             </h2>
 
-            <div className="mt-4 flex gap-5 font-mono text-[11px] font-semibold tracking-[0.15em]">
+            <div className="mt-4 flex gap-4 font-mono text-[10px] font-semibold tracking-[0.14em] sm:gap-5 sm:text-[11px] sm:tracking-[0.15em]">
               {[
                 { id: "login", label: "SIGN IN" },
                 { id: "register", label: "REGISTER" },

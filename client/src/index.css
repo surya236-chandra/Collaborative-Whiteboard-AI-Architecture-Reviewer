@@ -60,6 +60,12 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: hidden;
+}
+
+body {
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
 @layer utilities {
@@ -97,6 +103,12 @@ html {
   border-radius: 2px !important;
 }
 
+@media (max-width: 767px) {
+  .react-flow__minimap {
+    display: none !important;
+  }
+}
+
 .react-flow__attribution {
   display: none !important;
 }
@@ -107,6 +119,13 @@ html {
   background: var(--bg-elevated) !important;
   border: 1.5px solid var(--accent-sea) !important;
   transition: transform 150ms ease, background-color 150ms ease;
+}
+
+@media (pointer: coarse) {
+  .react-flow__handle {
+    width: 14px !important;
+    height: 14px !important;
+  }
 }
 
 .react-flow__handle:hover {

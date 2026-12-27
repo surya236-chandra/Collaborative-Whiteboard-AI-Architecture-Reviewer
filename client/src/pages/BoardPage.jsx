@@ -264,36 +264,38 @@ export function BoardPage() {
   const isDark = theme === "dark";
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-canvas text-ink">
+    <div className="relative h-[100dvh] w-screen overflow-hidden bg-canvas text-ink">
       {/* Floating Editorial Top Bar */}
-      <header className="atelier-panel fixed inset-x-3 top-3 z-30 flex h-14 items-center justify-between gap-3 rounded-[2px] px-4">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="atelier-panel fixed inset-x-2 top-2 z-30 flex h-12 items-center justify-between gap-1.5 rounded-[2px] px-2.5 sm:inset-x-3 sm:top-3 sm:h-14 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Link
             to={user ? "/dashboard" : "/"}
             title="Back to Archive"
-            className="text-muted transition hover:text-ink"
+            className="shrink-0 text-muted transition hover:text-ink"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
-          <span className="h-2 w-2 shrink-0 rounded-full bg-vermilion" />
+          <span className="hidden h-2 w-2 shrink-0 rounded-full bg-vermilion sm:inline-block" />
 
           {canEdit ? (
-            <label className="group flex min-w-0 items-center gap-1.5">
+            <label className="group flex min-w-0 items-center gap-1">
               <input
                 value={board.title}
                 onChange={(e) => setTitle(e.target.value)}
                 onBlur={() => saveBoard()}
                 aria-label="Blueprint title"
                 title="Click to rename blueprint"
-                className="min-w-0 max-w-[200px] truncate bg-transparent font-serif text-xl text-ink outline-none focus:border-b focus:border-sea sm:max-w-[300px]"
+                className="min-w-0 max-w-[115px] truncate bg-transparent font-serif text-base text-ink outline-none focus:border-b focus:border-sea sm:max-w-[200px] sm:text-xl md:max-w-[300px]"
               />
-              <Pencil className="h-3 w-3 shrink-0 text-muted opacity-40 transition group-hover:opacity-100" />
+              <Pencil className="hidden h-3 w-3 shrink-0 text-muted opacity-40 transition group-hover:opacity-100 sm:inline" />
             </label>
           ) : (
-            <span className="truncate font-serif text-xl text-ink">{board.title}</span>
+            <span className="max-w-[120px] truncate font-serif text-base text-ink sm:max-w-[240px] sm:text-xl">
+              {board.title}
+            </span>
           )}
 
-          <span className="hidden items-center gap-1.5 border border-[var(--border-strong)] bg-surface px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-ink sm:inline-flex">
+          <span className="hidden items-center gap-1.5 border border-[var(--border-strong)] bg-surface px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.14em] text-ink md:inline-flex">
             <span
               className={`h-2 w-2 rounded-full ${
                 saveStatus === "saved"
@@ -317,7 +319,7 @@ export function BoardPage() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {errorMessage && (
             <span className="hidden font-mono text-[10px] text-vermilion lg:inline">
               {errorMessage}
@@ -331,9 +333,11 @@ export function BoardPage() {
               type="button"
               onClick={() => saveBoard()}
               disabled={saveStatus === "saving"}
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] px-3 py-1.5 font-mono text-[10px] tracking-[0.16em] text-ink transition hover:border-sea hover:text-sea disabled:opacity-50"
+              aria-label="Save blueprint"
+              title="Save blueprint (Ctrl+S)"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] p-1.5 font-mono text-[10px] tracking-[0.16em] text-ink transition hover:border-sea hover:text-sea disabled:opacity-50 sm:px-3 sm:py-1.5"
             >
-              <Save className="h-3 w-3" />
+              <Save className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
               <span className="hidden sm:inline">SAVE</span>
             </button>
           ) : (
@@ -341,10 +345,10 @@ export function BoardPage() {
               type="button"
               onClick={handleFork}
               disabled={forking}
-              className="inline-flex items-center gap-1.5 rounded-[2px] bg-vermilion px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-white"
+              className="inline-flex items-center gap-1.5 rounded-[2px] bg-vermilion px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-white sm:px-3 sm:text-[11px] sm:tracking-[0.14em]"
             >
               <GitFork className="h-3.5 w-3.5" />
-              <span>{forking ? "FORKING..." : "FORK BOARD"}</span>
+              <span className="hidden sm:inline">{forking ? "FORKING..." : "FORK BOARD"}</span>
             </button>
           )}
 
@@ -352,7 +356,7 @@ export function BoardPage() {
             type="button"
             onClick={handleCopyInvite}
             title="Copy Room Link"
-            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] px-2.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-ink transition hover:border-sea hover:text-sea"
+            className="hidden items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] px-2.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-ink transition hover:border-sea hover:text-sea sm:inline-flex"
           >
             {copiedLink ? <Check className="h-3.5 w-3.5 text-sea" /> : <Copy className="h-3.5 w-3.5" />}
             <span className="hidden md:inline">{copiedLink ? "COPIED" : "LINK"}</span>
@@ -361,7 +365,9 @@ export function BoardPage() {
           <button
             type="button"
             onClick={() => setShareOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] px-2.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-ink transition hover:border-sea hover:text-sea"
+            aria-label="Share blueprint"
+            title="Share & Invite"
+            className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] p-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-ink transition hover:border-sea hover:text-sea sm:px-2.5 sm:py-1.5"
           >
             <Share2 className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">SHARE</span>
@@ -371,8 +377,9 @@ export function BoardPage() {
             <button
               type="button"
               onClick={() => setGenerateOpen(true)}
+              aria-label="Generate with AI"
               title="Generate Architecture Diagram from Text Prompt"
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-sea/60 bg-sea/10 px-2.5 py-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-sea transition hover:bg-sea hover:text-white dark:hover:text-[#041319]"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-sea/60 bg-sea/10 p-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-sea transition hover:bg-sea hover:text-white dark:hover:text-[#041319] sm:px-2.5 sm:py-1.5"
             >
               <Wand2 className="h-3.5 w-3.5" />
               <span className="hidden lg:inline">GENERATE</span>
@@ -385,9 +392,11 @@ export function BoardPage() {
               setSnapshotsOpen(false);
               setAiSidebarOpen(!aiSidebarOpen);
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] bg-vermilion px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-white transition hover:opacity-90"
+            aria-label="Review with AI"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] bg-vermilion px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-white transition hover:opacity-90 sm:px-3 sm:text-[11px] sm:tracking-[0.14em]"
           >
             <Sparkles className="h-3.5 w-3.5" />
+            <span className="sm:hidden">AI</span>
             <span className="hidden sm:inline">REVIEW WITH AI</span>
           </button>
 
@@ -396,7 +405,7 @@ export function BoardPage() {
             onClick={toggleTheme}
             aria-label="Toggle theme"
             title={isDark ? "Switch to Parchment Light" : "Switch to Abyssal Dark"}
-            className="flex h-8 w-8 items-center justify-center rounded-[2px] border border-[var(--border-strong)] text-ink transition hover:border-sea hover:text-sea"
+            className="flex h-7 w-7 items-center justify-center rounded-[2px] border border-[var(--border-strong)] text-ink transition hover:border-sea hover:text-sea sm:h-8 sm:w-8"
           >
             {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>

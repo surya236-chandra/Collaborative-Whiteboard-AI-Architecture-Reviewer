@@ -81,7 +81,7 @@ export function CanvasToolbar({
   }
 
   return (
-    <div className="fixed bottom-4 left-1/2 z-30 -translate-x-1/2">
+    <div className="fixed bottom-2 left-1/2 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 flex-col items-center sm:bottom-4">
       {/* Feedback Toast */}
       {toast && (
         <div className="atelier-panel mb-2 text-center rounded-[2px] px-3 py-1 font-mono text-[10px] tracking-[0.14em] text-sea">
@@ -91,7 +91,7 @@ export function CanvasToolbar({
 
       {/* Live Static Linter Popover */}
       {linterOpen && (
-        <div className="atelier-panel mb-2.5 w-[340px] max-w-[92vw] rounded-[2px] p-3.5 sm:w-[400px]">
+        <div className="atelier-panel mb-2.5 w-[calc(100vw-24px)] max-w-[400px] rounded-[2px] p-3.5">
           <div className="mb-2.5 flex items-center justify-between border-b border-[var(--border-hairline)] pb-2">
             <div>
               <div className="font-mono text-[11px] font-semibold tracking-[0.16em] text-sea">
@@ -143,7 +143,7 @@ export function CanvasToolbar({
 
       {/* Multi-Format Export Popover */}
       {exportOpen && (
-        <div className="atelier-panel mb-2.5 ml-auto w-56 rounded-[2px] p-1.5">
+        <div className="atelier-panel mb-2.5 w-60 max-w-[calc(100vw-24px)] rounded-[2px] p-1.5 sm:ml-auto sm:w-56">
           {[
             {
               label: "Export PNG (2x High-Res)",
@@ -237,7 +237,7 @@ export function CanvasToolbar({
 
       {/* Keyboard Shortcuts & Quick Tips Popover */}
       {helpOpen && (
-        <div className="atelier-panel mb-2.5 ml-auto w-80 max-w-[92vw] rounded-[2px] p-3.5">
+        <div className="atelier-panel mb-2.5 w-[calc(100vw-24px)] max-w-80 rounded-[2px] p-3.5 sm:ml-auto">
           <div className="mb-2 flex items-center justify-between border-b border-[var(--border-hairline)] pb-1.5">
             <span className="font-mono text-[11px] font-semibold tracking-[0.14em] text-sea">
               QUICK TIPS &amp; SHORTCUTS
@@ -264,7 +264,7 @@ export function CanvasToolbar({
       )}
 
       {/* Main Bottom Floating Atelier Dock */}
-      <div className="atelier-panel flex items-center gap-1 rounded-[2px] px-2 py-1.5">
+      <div className="atelier-panel no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[2px] px-1.5 py-1.5 sm:gap-1 sm:px-2">
         <button
           type="button"
           onClick={undo}
@@ -343,7 +343,7 @@ export function CanvasToolbar({
         >
           <ZoomOut className="h-3.5 w-3.5" />
         </button>
-        <span className="w-11 text-center font-mono text-[11px] font-semibold text-ink">
+        <span className="hidden w-11 text-center font-mono text-[11px] font-semibold text-ink sm:inline-block">
           {Math.round(zoom * 100)}%
         </span>
         <button
@@ -373,7 +373,7 @@ export function CanvasToolbar({
             setHelpOpen(false);
             setLinterOpen((v) => !v);
           }}
-          className={`inline-flex items-center gap-1.5 rounded-[2px] border px-3 py-1 font-mono text-[11px] font-semibold tracking-wider transition ${
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider transition sm:px-3 sm:text-[11px] ${
             findings.length > 0
               ? "border-vermilion/70 bg-vermilion/15 text-vermilion"
               : "border-sea/60 bg-sea/15 text-sea"
@@ -381,13 +381,15 @@ export function CanvasToolbar({
         >
           {findings.length > 0 ? (
             <>
-              <AlertTriangle className="h-3 w-3" />
-              <span>{findings.length} {findings.length === 1 ? "WARNING" : "WARNINGS"}</span>
+              <AlertTriangle className="h-3 w-3 shrink-0" />
+              <span>
+                {findings.length} <span className="hidden sm:inline">{findings.length === 1 ? "WARNING" : "WARNINGS"}</span>
+              </span>
             </>
           ) : (
             <>
-              <CheckCircle2 className="h-3 w-3" />
-              <span>HEALTHY</span>
+              <CheckCircle2 className="h-3 w-3 shrink-0" />
+              <span className="hidden sm:inline">HEALTHY</span>
             </>
           )}
         </button>

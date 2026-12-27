@@ -42,7 +42,7 @@ export function ShareModal({ open, onClose }) {
       onClick={onClose}
     >
       <div
-        className="atelier-panel w-full max-w-md rounded-[2px] p-6"
+        className="atelier-panel max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[2px] p-4 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-[var(--border-hairline)] pb-4">
@@ -121,7 +121,7 @@ export function ShareModal({ open, onClose }) {
             <div className="font-mono text-[9px] tracking-[0.2em] text-muted">
               INVITE COLLABORATOR BY EMAIL
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="email"
                 value={email}
@@ -129,21 +129,24 @@ export function ShareModal({ open, onClose }) {
                 placeholder="teammate@studio.dev"
                 className="flex-1 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-ink outline-none focus:border-sea"
               />
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-2 font-mono text-[10px] uppercase text-ink outline-none"
-              >
-                <option value="editor">Editor</option>
-                <option value="viewer">Viewer</option>
-              </select>
-              <button
-                type="submit"
-                disabled={busy}
-                className="inline-flex items-center gap-1 rounded-[2px] bg-vermilion px-3 py-2 font-mono text-[10px] text-[#f2efe9] hover:opacity-90 disabled:opacity-50"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex gap-2">
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="flex-1 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-2 font-mono text-[10px] uppercase text-ink outline-none sm:flex-initial"
+                >
+                  <option value="editor">Editor</option>
+                  <option value="viewer">Viewer</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex items-center justify-center gap-1 rounded-[2px] bg-vermilion px-3 py-2 font-mono text-[10px] text-[#f2efe9] hover:opacity-90 disabled:opacity-50"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span className="sm:hidden">INVITE</span>
+                </button>
+              </div>
             </div>
           </form>
         )}

@@ -54,7 +54,7 @@ export function GenerateDiagramModal({ open, onClose, onGenerated }) {
       onClick={onClose}
     >
       <div
-        className="atelier-panel w-full max-w-lg rounded-[2px] p-6"
+        className="atelier-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[2px] p-4 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-[var(--border-hairline)] pb-4">
@@ -111,14 +111,14 @@ export function GenerateDiagramModal({ open, onClose, onGenerated }) {
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-2">
-            <span className="font-mono text-[10px] text-muted">
+          <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-center font-mono text-[10px] text-muted sm:text-left">
               AUTO-LAYOUT VIA DAGRE · UNDOABLE (CTRL+Z)
             </span>
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center gap-2 rounded-[2px] bg-vermilion px-5 py-2.5 font-mono text-[11px] font-semibold tracking-[0.18em] text-white transition hover:opacity-90 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[2px] bg-vermilion px-5 py-2.5 font-mono text-[11px] font-semibold tracking-[0.18em] text-white transition hover:opacity-90 disabled:opacity-60 sm:w-auto"
             >
               {loading ? (
                 <>

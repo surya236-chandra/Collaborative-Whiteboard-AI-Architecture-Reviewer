@@ -85,7 +85,7 @@ export function SelectionInspector({ hiddenByDrawer = false }) {
     }
 
     return (
-      <aside className="atelier-panel fixed right-3 top-20 z-20 flex max-h-[calc(100vh-220px)] w-72 flex-col rounded-[2px]">
+      <aside className="atelier-panel fixed right-2 top-16 z-30 flex max-h-[calc(100dvh-136px)] w-[calc(100vw-16px)] max-w-[288px] flex-col rounded-[2px] sm:right-3 sm:top-20 sm:z-20 sm:max-h-[calc(100vh-220px)] sm:w-72">
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2.5">
           <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.14em] text-sea">
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -239,7 +239,7 @@ export function SelectionInspector({ hiddenByDrawer = false }) {
   const tgtNode = nodes.find((n) => n.id === activeEdge.target);
 
   return (
-    <aside className="atelier-panel fixed right-3 top-20 z-20 flex w-72 flex-col rounded-[2px]">
+    <aside className="atelier-panel fixed right-2 top-16 z-30 flex w-[calc(100vw-16px)] max-w-[288px] flex-col rounded-[2px] sm:right-3 sm:top-20 sm:z-20 sm:w-72">
       <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3.5 py-2.5">
         <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.14em] text-sea">
           <SlidersHorizontal className="h-3.5 w-3.5" />

@@ -364,7 +364,7 @@ export function WhiteboardCanvas({
         setCursorFlow({ x: Math.round(p.x), y: Math.round(p.y) });
         if (board?.roomId) emitCursorMove(board.roomId, p.x, p.y);
       }}
-      className="relative h-screen w-screen overflow-hidden bg-canvas"
+      className="relative h-[100dvh] w-screen overflow-hidden bg-canvas"
     >
       <ReactFlow
         nodes={nodes}
@@ -449,7 +449,7 @@ export function WhiteboardCanvas({
       {/* Live Chaos Failure Blast-Radius Banner */}
       {chaosReport && (
         <div
-          className={`atelier-panel fixed left-1/2 top-20 z-30 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-[2px] px-4 py-2.5 shadow-xl ${
+          className={`atelier-panel fixed left-1/2 top-16 z-30 flex w-[calc(100vw-16px)] max-w-xl -translate-x-1/2 items-center gap-2.5 rounded-[2px] px-3 py-2 shadow-xl sm:top-20 sm:w-auto sm:gap-3 sm:px-4 sm:py-2.5 ${
             chaosReport.redundantPathDetected ? "border-sea/70" : "border-vermilion/80"
           }`}
         >
@@ -498,13 +498,13 @@ export function WhiteboardCanvas({
 
       {/* Live Traffic Simulation Telemetry Banner */}
       {simStatus?.active && (
-        <div className="atelier-panel fixed left-1/2 top-20 z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-[2px] border-sea/70 px-4 py-2 font-mono text-[11px] font-semibold tracking-[0.12em] text-sea shadow-lg">
-          <Activity className="h-3.5 w-3.5 animate-pulse text-vermilion" />
-          <span>{simStatus.text}</span>
+        <div className="atelier-panel fixed left-1/2 top-16 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-2 rounded-[2px] border-sea/70 px-3 py-2 font-mono text-[10px] font-semibold tracking-[0.1em] text-sea shadow-lg sm:top-20 sm:gap-2.5 sm:px-4 sm:text-[11px] sm:tracking-[0.12em]">
+          <Activity className="h-3.5 w-3.5 shrink-0 animate-pulse text-vermilion" />
+          <span className="truncate">{simStatus.text}</span>
           <button
             type="button"
             onClick={stopSimulation}
-            className="ml-1 rounded-[2px] border border-[var(--border-strong)] px-1.5 py-0.5 text-[9px] text-muted hover:text-ink"
+            className="ml-1 shrink-0 rounded-[2px] border border-[var(--border-strong)] px-1.5 py-0.5 text-[9px] text-muted hover:text-ink"
           >
             ESC
           </button>
@@ -513,8 +513,8 @@ export function WhiteboardCanvas({
 
       {/* Effortless Blank-Canvas Quick-Start Guide */}
       {nodes.length === 0 && canEdit && (
-        <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center p-6">
-          <div className="atelier-panel pointer-events-auto w-full max-w-md rounded-[2px] p-6 text-center shadow-xl">
+        <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center p-4 sm:p-6">
+          <div className="atelier-panel pointer-events-auto max-h-[calc(100dvh-140px)] w-full max-w-md overflow-y-auto rounded-[2px] p-4 text-center shadow-xl sm:p-6">
             <div className="font-mono text-[10px] font-semibold tracking-[0.22em] text-sea">
               EMPTY BLUEPRINT // QUICK START
             </div>
@@ -549,7 +549,7 @@ export function WhiteboardCanvas({
                 <Layers className="h-3 w-3 text-sea" />
                 <span>OR LOAD A STARTER SYSTEM</span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {STARTER_TEMPLATE_LIST.map((tpl) => (
                   <button
                     key={tpl.id}

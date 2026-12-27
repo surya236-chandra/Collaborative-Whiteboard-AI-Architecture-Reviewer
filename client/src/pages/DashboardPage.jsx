@@ -187,31 +187,33 @@ export function DashboardPage() {
         />
 
         {/* Editorial Header */}
-        <header className="relative z-20 mx-auto flex h-16 max-w-7xl items-center justify-between px-6 sm:px-10">
-          <div className="flex items-center gap-4">
+        <header className="relative z-20 mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-10">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             <button
               onClick={() => navigate("/")}
-              className="flex items-center gap-2.5 font-mono text-[11px] font-semibold tracking-[0.24em] text-ink"
+              className="flex shrink-0 items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.2em] text-ink sm:gap-2.5 sm:tracking-[0.24em]"
             >
               <span className="h-2.5 w-2.5 rounded-full bg-vermilion" />
               <span>ARCHBOARD</span>
             </button>
             <span className="hidden h-px w-8 bg-[var(--border-strong)] sm:block" />
             {user?.isDemo && (
-              <span className="rounded-[2px] border border-vermilion/60 bg-vermilion/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-vermilion">
-                DEMO SANDBOX · 24H
+              <span className="truncate rounded-[2px] border border-vermilion/60 bg-vermilion/15 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-[0.12em] text-vermilion sm:px-2.5 sm:text-[10px] sm:tracking-[0.16em]">
+                <span className="sm:hidden">DEMO</span>
+                <span className="hidden sm:inline">DEMO SANDBOX · 24H</span>
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-3.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
             {user?.role === "admin" && (
               <button
                 onClick={() => navigate("/admin")}
-                className="inline-flex items-center gap-1.5 rounded-[2px] bg-vermilion px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-white transition hover:opacity-90"
+                aria-label="Admin Console"
+                className="inline-flex items-center gap-1.5 rounded-[2px] bg-vermilion px-2 py-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-white transition hover:opacity-90 sm:px-3 sm:text-[11px] sm:tracking-[0.14em]"
               >
                 <Shield className="h-3.5 w-3.5" />
-                <span>ADMIN</span>
+                <span className="hidden sm:inline">ADMIN</span>
               </button>
             )}
             <span className="hidden h-3 items-end gap-[2px] sm:inline-flex" aria-hidden="true">
@@ -222,7 +224,7 @@ export function DashboardPage() {
             <button
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-ink transition hover:border-sea hover:text-sea"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-surface px-2 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-ink transition hover:border-sea hover:text-sea sm:px-3"
             >
               {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{isDark ? "PARCHMENT" : "ABYSSAL"}</span>
@@ -231,7 +233,8 @@ export function DashboardPage() {
               type="button"
               onClick={() => navigate("/profile")}
               title="Manage your profile, quotas & security"
-              className="inline-flex items-center gap-2 rounded-[2px] border border-[var(--border-strong)] bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-ink transition hover:border-sea hover:text-sea"
+              aria-label="Profile"
+              className="inline-flex items-center gap-2 rounded-[2px] border border-[var(--border-strong)] bg-surface px-2.5 py-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-ink transition hover:border-sea hover:text-sea sm:px-3"
             >
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -246,62 +249,63 @@ export function DashboardPage() {
                 await logout();
                 navigate("/");
               }}
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-ink transition hover:border-vermilion hover:text-vermilion"
+              aria-label="Sign out"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-surface px-2 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-ink transition hover:border-vermilion hover:text-vermilion sm:px-3"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>EXIT</span>
+              <span className="hidden sm:inline">EXIT</span>
             </button>
           </div>
         </header>
 
         {/* Editorial Title & Controls */}
-        <div className="relative z-10 mx-auto flex max-w-7xl flex-col justify-between gap-6 px-6 pb-10 pt-8 sm:px-10 md:flex-row md:items-end">
+        <div className="relative z-10 mx-auto flex max-w-7xl flex-col justify-between gap-5 px-4 pb-7 pt-6 sm:gap-6 sm:px-10 sm:pb-10 sm:pt-8 md:flex-row md:items-end">
           <div>
-            <div className="font-mono text-[11px] font-semibold tracking-[0.22em] text-sea">
+            <div className="font-mono text-[10px] font-semibold tracking-[0.18em] text-sea sm:text-[11px] sm:tracking-[0.22em]">
               ARCHITECT&apos;S ATELIER // EXPEDITION ARCHIVE
             </div>
-            <h1 className="mt-2 font-serif text-5xl font-normal text-ink">
+            <h1 className="mt-2 font-serif text-3xl font-normal text-ink sm:text-5xl">
               System Blueprints
             </h1>
-            <div className="mt-3 flex flex-wrap gap-4 font-mono text-[11px] font-medium tracking-[0.14em] text-muted">
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 font-mono text-[10px] font-medium tracking-[0.12em] text-muted sm:gap-4 sm:text-[11px] sm:tracking-[0.14em]">
               <span>
                 BOARDS: {liveUsage?.boardsOwned ?? boards.length} / {user?.quota?.maxBoards ?? 25}
               </span>
-              <span>·</span>
+              <span className="hidden sm:inline">·</span>
               <span>
                 AI REVIEWS/HR: {liveUsage?.aiReviewsUsedThisHour ?? 0} /{" "}
                 {user?.quota?.maxAiReviewsPerHour ?? 10}
               </span>
-              <span>·</span>
+              <span className="hidden sm:inline">·</span>
               <span>
                 AI GEN/HR: {liveUsage?.aiGeneratesUsedThisHour ?? 0} /{" "}
                 {user?.quota?.maxAiGeneratesPerHour ?? 5}
               </span>
-              <span>·</span>
+              <span className="hidden sm:inline">·</span>
               <span>AVG SCORE: {avgScore}</span>
-              <span>·</span>
+              <span className="hidden sm:inline">·</span>
               <span className="font-semibold text-sea">
                 {liveUsage?.redis?.mode === "redis" ? "REDIS LIVE ●" : "ONLINE ●"}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
+          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+            <div className="relative flex-1 sm:flex-initial">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter archive..."
-                className="rounded-[2px] border border-[var(--border-strong)] bg-surface py-2.5 pl-9 pr-3.5 font-mono text-xs text-ink placeholder:text-muted/75 outline-none focus:border-sea"
+                className="w-full rounded-[2px] border border-[var(--border-strong)] bg-surface py-2.5 pl-9 pr-3.5 font-mono text-xs text-ink placeholder:text-muted/75 outline-none focus:border-sea sm:w-56"
               />
             </div>
 
             <button
               onClick={() => handleCreateBoard()}
               disabled={creating}
-              className="inline-flex items-center gap-2 rounded-[2px] bg-vermilion px-5 py-2.5 font-mono text-[11px] font-semibold tracking-[0.18em] text-white shadow-sm transition hover:opacity-90 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[2px] bg-vermilion px-5 py-2.5 font-mono text-[11px] font-semibold tracking-[0.18em] text-white shadow-sm transition hover:opacity-90 disabled:opacity-60 sm:w-auto"
             >
               {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
               <span>NEW BLUEPRINT</span>
@@ -310,7 +314,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
+      <main className="mx-auto max-w-7xl px-4 py-7 sm:px-10 sm:py-10">
         {user && !user.isDemo && !user.isEmailVerified && (
           <div className="mb-6 flex flex-col justify-between gap-3 border border-sea/50 bg-surface p-4 sm:flex-row sm:items-center">
             <div className="flex items-start gap-3">

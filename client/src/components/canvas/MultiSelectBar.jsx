@@ -24,8 +24,8 @@ export function MultiSelectBar() {
   if (!canEdit || selectedArchNodes.length < 2) return null;
 
   return (
-    <div className="atelier-panel fixed left-1/2 top-20 z-30 flex -translate-x-1/2 items-center gap-1 rounded-[2px] border-sea/60 px-2.5 py-1.5 shadow-xl">
-      <span className="px-1.5 font-mono text-[10px] font-semibold text-sea">
+    <div className="atelier-panel no-scrollbar fixed left-1/2 top-16 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-[2px] border-sea/60 px-2 py-1.5 shadow-xl sm:top-20 sm:px-2.5">
+      <span className="shrink-0 whitespace-nowrap px-1.5 font-mono text-[10px] font-semibold text-sea">
         {selectedArchNodes.length} SELECTED
       </span>
 

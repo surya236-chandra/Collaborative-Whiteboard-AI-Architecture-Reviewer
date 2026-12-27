@@ -47,7 +47,9 @@ const TIER_PILLS = [
 export function NodePalette({ onAddNode }) {
   const canEdit = useBoardStore((s) => s.canEdit());
   const loadTemplate = useBoardStore((s) => s.loadTemplate);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 1024
+  );
   const [tab, setTab] = useState("nodes"); // nodes | templates
   const [query, setQuery] = useState("");
   const [activeTier, setActiveTier] = useState("ALL");
@@ -63,7 +65,8 @@ export function NodePalette({ onAddNode }) {
         type="button"
         onClick={() => setCollapsed(false)}
         title="Expand Component Palette"
-        className="atelier-panel fixed left-3 top-20 z-20 flex h-10 w-10 items-center justify-center rounded-[2px] text-ink transition hover:border-sea"
+        aria-label="Expand Component Palette"
+        className="atelier-panel fixed left-2 top-16 z-30 flex h-10 w-10 items-center justify-center rounded-[2px] text-ink transition hover:border-sea sm:left-3 sm:top-20"
       >
         <ChevronRight className="h-4 w-4" />
       </button>
@@ -71,7 +74,7 @@ export function NodePalette({ onAddNode }) {
   }
 
   return (
-    <aside className="atelier-panel fixed left-3 top-20 z-20 flex max-h-[calc(100vh-148px)] w-60 flex-col rounded-[2px]">
+    <aside className="atelier-panel fixed left-2 top-16 z-40 flex max-h-[calc(100dvh-132px)] w-60 max-w-[calc(100vw-16px)] flex-col rounded-[2px] sm:left-3 sm:top-20 sm:z-20 sm:max-h-[calc(100vh-148px)]">
       <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3 py-2.5">
         <div className="flex gap-3 font-mono text-[11px] font-semibold tracking-[0.14em]">
           <button
@@ -178,7 +181,12 @@ export function NodePalette({ onAddNode }) {
                           disabled={!canEdit}
                           draggable={canEdit}
                           onDragStart={(e) => handleDragStart(e, typeKey)}
-                          onClick={() => onAddNode(typeKey)}
+                          onClick={() => {
+                            onAddNode(typeKey);
+                            if (typeof window !== "undefined" && window.innerWidth < 768) {
+                              setCollapsed(true);
+                            }
+                          }}
                           className="group flex w-full items-center gap-2.5 rounded-[2px] border border-transparent px-2 py-1.5 text-left transition hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <span
@@ -214,7 +222,12 @@ export function NodePalette({ onAddNode }) {
                 key={tpl.id}
                 type="button"
                 disabled={!canEdit}
-                onClick={() => loadTemplate(tpl.id)}
+                onClick={() => {
+                  loadTemplate(tpl.id);
+                  if (typeof window !== "undefined" && window.innerWidth < 768) {
+                    setCollapsed(true);
+                  }
+                }}
                 className="w-full rounded-[2px] border border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 p-2.5 text-left transition hover:border-sea disabled:opacity-50"
               >
                 <div className="font-mono text-[9px] uppercase tracking-[0.16em] text-sea">

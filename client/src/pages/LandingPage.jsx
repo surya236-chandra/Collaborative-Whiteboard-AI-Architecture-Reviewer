@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Circle, Loader2, Moon, Sparkles, Sun } from "lucide-react";
+import { ArrowRight, Circle, Loader2, Menu, Moon, Sparkles, Sun, X } from "lucide-react";
 import { NODE_META, STARTER_TEMPLATE_LIST, analyzeGraph } from "@archboard/shared";
 import { useAuthStore } from "../store/useAuthStore.js";
 import { UnderwaterMotes } from "../components/layout/UnderwaterMotes.jsx";
@@ -54,17 +54,17 @@ function InteractiveDepthTopology({ template, isDark }) {
   const dangerStroke = isDark ? "#E04F3A" : "#BA2F20";
 
   return (
-    <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
+    <div className="grid gap-6 sm:gap-10 lg:grid-cols-12 lg:items-center">
       {/* Live Topology SVG */}
-      <div className="relative overflow-hidden border border-[var(--border-strong)] bg-surface p-5 lg:col-span-7">
-        <div className="mb-3 flex items-center justify-between font-mono text-[11px] font-medium tracking-[0.14em] text-muted">
-          <span>TOPOLOGY // {template.title.toUpperCase()}</span>
-          <span className="font-semibold text-sea">
+      <div className="relative overflow-hidden border border-[var(--border-strong)] bg-surface p-3.5 sm:p-5 lg:col-span-7">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-medium tracking-[0.12em] text-muted sm:text-[11px] sm:tracking-[0.14em]">
+          <span className="truncate">TOPOLOGY // {template.title.toUpperCase()}</span>
+          <span className="shrink-0 font-semibold text-sea">
             STATIC SCORE: {analysis.deterministicScore}/100
           </span>
         </div>
 
-        <svg className="h-[300px] w-full" viewBox="0 0 640 320" fill="none">
+        <svg className="h-[210px] w-full sm:h-[280px] md:h-[300px]" viewBox="0 0 640 320" fill="none">
           <defs>
             <pattern id="abyssDots" width="20" height="20" patternUnits="userSpaceOnUse">
               <circle cx="1.5" cy="1.5" r="0.9" fill={svgBgDot} />
@@ -141,11 +141,11 @@ function InteractiveDepthTopology({ template, isDark }) {
       </div>
 
       {/* Live Deterministic Audit Findings */}
-      <div className="space-y-5 lg:col-span-5">
-        <div className="font-mono text-[11px] font-semibold tracking-[0.18em] text-sea">
+      <div className="space-y-4 sm:space-y-5 lg:col-span-5">
+        <div className="font-mono text-[10px] font-semibold tracking-[0.16em] text-sea sm:text-[11px] sm:tracking-[0.18em]">
           LIVE STATIC LINTER · 0 AI QUOTA USED
         </div>
-        <h3 className="font-serif text-3xl text-ink">{template.title}</h3>
+        <h3 className="font-serif text-2xl text-ink sm:text-3xl">{template.title}</h3>
         <p className="text-sm leading-relaxed text-muted">{template.subtitle}</p>
 
         {analysis.findings.length === 0 ? (
@@ -210,6 +210,7 @@ export function LandingPage() {
   const [activeTplId, setActiveTplId] = useState("flawed-monolith");
   const [launching, setLaunching] = useState(false);
   const [demoError, setDemoError] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isDark = theme === "dark";
 
@@ -247,7 +248,7 @@ export function LandingPage() {
       {/* SECTION 1: FULL-BLEED PAINTERLY SPLIT-HORIZON HERO */}
       <section
         onPointerMove={handleHeroPointerMove}
-        className="relative h-screen min-h-[680px] w-full overflow-hidden"
+        className="relative flex min-h-[100svh] w-full flex-col justify-between overflow-hidden sm:min-h-[680px]"
       >
         <div
           className="absolute inset-0 transition-transform duration-300 ease-out will-change-transform"
@@ -277,11 +278,11 @@ export function LandingPage() {
         <UnderwaterMotes startYRatio={0.54} />
 
         {/* FRAMELESS HIGH-CONTRAST TOP TELEMETRY BAR */}
-        <header className="relative z-20 flex items-center justify-between px-6 pt-6 sm:px-10 md:px-14">
-          <div className="flex items-center gap-4 md:gap-7">
+        <header className="relative z-30 flex items-center justify-between px-4 pt-4 sm:px-10 sm:pt-6 md:px-14">
+          <div className="flex items-center gap-3 sm:gap-4 md:gap-7">
             <button
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="flex items-center gap-2.5 font-mono text-[11px] font-semibold tracking-[0.24em] text-[#0f1316]"
+              className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.22em] text-[#0f1316] sm:gap-2.5 sm:tracking-[0.24em]"
             >
               <span className="h-2 w-2 rounded-full bg-[#ba2f20]" />
               <span>ARCHBOARD</span>
@@ -311,13 +312,13 @@ export function LandingPage() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3.5 font-mono text-[11px] font-medium tracking-[0.16em] text-[#0f1316]">
+          <div className="flex items-center gap-2 font-mono text-[10px] font-medium tracking-[0.14em] text-[#0f1316] sm:gap-3.5 sm:text-[11px] sm:tracking-[0.16em]">
             <span className="hidden lg:inline">
               {coords.lat}° N &nbsp; {coords.lon}° E
             </span>
             <span className="hidden h-3.5 w-px bg-[#0f1316]/30 lg:inline-block" />
             <span className="inline-flex items-center gap-1.5">
-              <span>ONLINE</span>
+              <span className="hidden xs:inline sm:inline">ONLINE</span>
               <span className="h-2 w-2 rounded-full bg-[#0b6771]" />
             </span>
             <span className="hidden h-3 items-end gap-[2px] sm:inline-flex" aria-hidden="true">
@@ -329,39 +330,87 @@ export function LandingPage() {
             <button
               onClick={toggleTheme}
               aria-label="Toggle Abyssal Dark and Parchment Light theme"
-              className="ml-1 inline-flex items-center gap-1.5 rounded-[2px] border border-[#0f1316]/35 bg-[#f8f6f1]/85 px-2.5 py-1 text-[10px] font-semibold tracking-[0.16em] text-[#0f1316] backdrop-blur-sm transition hover:border-[#ba2f20] hover:text-[#ba2f20]"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#0f1316]/35 bg-[#f8f6f1]/85 px-2 py-1 text-[10px] font-semibold tracking-[0.14em] text-[#0f1316] backdrop-blur-sm transition hover:border-[#ba2f20] hover:text-[#ba2f20] sm:ml-1 sm:px-2.5 sm:tracking-[0.16em]"
             >
               {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{isDark ? "LIGHT" : "DARK"}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              className="inline-flex items-center justify-center rounded-[2px] border border-[#0f1316]/35 bg-[#f8f6f1]/85 p-1.5 text-[#0f1316] backdrop-blur-sm md:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </div>
         </header>
 
+        {/* Mobile Navigation Dropdown */}
+        {mobileMenuOpen && (
+          <nav className="relative z-30 mx-4 mt-2 flex flex-col gap-2 rounded-[2px] border border-[#0f1316]/25 bg-[#f8f6f1]/95 p-4 font-mono text-xs font-semibold tracking-[0.18em] text-[#0f1316] shadow-xl backdrop-blur-md md:hidden">
+            <a
+              href="#depths"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-1.5 hover:text-[#ba2f20]"
+            >
+              01 · JOURNEY
+            </a>
+            <a
+              href="#archive"
+              onClick={() => setMobileMenuOpen(false)}
+              className="py-1.5 hover:text-[#ba2f20]"
+            >
+              02 · BLUEPRINT ARCHIVE
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigate(user ? "/dashboard" : "/auth");
+              }}
+              className="py-1.5 text-left hover:text-[#ba2f20]"
+            >
+              03 · {user ? "MY WORKSPACE" : "SIGN IN / REGISTER"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                handleLaunchDemo("flawed-monolith");
+              }}
+              className="mt-1 rounded-[2px] bg-[#ba2f20] px-3 py-2 text-center text-[11px] text-white"
+            >
+              LAUNCH INSTANT DEMO →
+            </button>
+          </nav>
+        )}
+
         {/* UPPER-LEFT EDITORIAL HERO COMPOSITION */}
-        <div className="relative z-20 px-6 pt-10 sm:px-10 md:px-14 md:pt-12">
+        <div className="relative z-20 flex-1 px-4 pt-6 sm:px-10 sm:pt-10 md:px-14 md:pt-12">
           <div className="max-w-xl">
-            <div className="mb-3 font-mono text-[11px] font-semibold tracking-[0.22em] text-[#1c2428]">
+            <div className="mb-2.5 font-mono text-[10px] font-semibold tracking-[0.22em] text-[#1c2428] sm:mb-3 sm:text-[11px]">
               01 / SYSTEM ATLAS
             </div>
 
-            <h1 className="font-serif text-[clamp(3.15rem,6.3vw,5.6rem)] font-medium leading-[0.94] tracking-[-0.03em] text-[#0b0e10]">
+            <h1 className="font-serif text-[clamp(2.35rem,9vw,5.6rem)] font-medium leading-[0.96] tracking-[-0.03em] text-[#0b0e10]">
               Simple Diagrams
               <br />
               Vast Systems
             </h1>
 
-            <div className="mt-5 font-mono text-xs font-medium leading-[1.85] tracking-[0.04em] text-[#141a1d]">
+            <div className="mt-4 font-mono text-[11px] font-medium leading-[1.8] tracking-[0.04em] text-[#141a1d] sm:mt-5 sm:text-xs sm:leading-[1.85]">
               <div>One shared canvas.</div>
               <div>Live multiplayer peers.</div>
               <div>Instant static linting.</div>
               <div>Grounded Gemini reviews.</div>
             </div>
 
-            <div className="mt-7 flex flex-wrap items-center gap-6">
+            <div className="mt-5 flex flex-wrap items-center gap-4 sm:mt-7 sm:gap-6">
               <button
                 onClick={() => handleLaunchDemo("flawed-monolith")}
                 disabled={launching}
-                className="inline-flex items-center gap-3 rounded-[2px] bg-[#0f1316] px-6 py-3 font-mono text-[11px] font-semibold tracking-[0.2em] text-[#f5f2ec] transition duration-200 hover:bg-[#ba2f20] disabled:opacity-60"
+                className="inline-flex items-center gap-2.5 rounded-[2px] bg-[#0f1316] px-5 py-3 font-mono text-[10px] font-semibold tracking-[0.18em] text-[#f5f2ec] transition duration-200 hover:bg-[#ba2f20] disabled:opacity-60 sm:gap-3 sm:px-6 sm:text-[11px] sm:tracking-[0.2em]"
               >
                 {launching ? (
                   <>
@@ -378,7 +427,7 @@ export function LandingPage() {
 
               <a
                 href="#depths"
-                className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.18em] text-[#0f1316] transition hover:text-[#ba2f20]"
+                className="inline-flex items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#0f1316] transition hover:text-[#ba2f20] sm:text-[11px] sm:tracking-[0.18em]"
               >
                 <span>EXPLORE MAP</span>
                 <Circle className="h-3.5 w-3.5" />
@@ -403,57 +452,59 @@ export function LandingPage() {
         </aside>
 
         {/* LOWER-LEFT UNDERWATER TELEMETRY (CRISP IVORY OVER DEEP ABYSSAL SCRIM) */}
-        <div className="absolute bottom-9 left-6 z-20 sm:left-10 md:left-14">
-          <div className="font-mono text-[11px] font-medium leading-[1.85] tracking-[0.2em] text-[#f5f2ec]">
-            <div>BENEATH</div>
-            <div>THE SURFACE</div>
-            <div>EVERY BOTTLENECK</div>
-            <div>MADE VISIBLE</div>
+        <div className="relative z-20 flex items-end justify-between px-4 pb-6 pt-10 sm:px-10 sm:pb-9 md:px-14">
+          <div>
+            <div className="font-mono text-[10px] font-medium leading-[1.75] tracking-[0.18em] text-[#f5f2ec] sm:text-[11px] sm:leading-[1.85] sm:tracking-[0.2em]">
+              <div>BENEATH</div>
+              <div>THE SURFACE</div>
+              <div>EVERY BOTTLENECK</div>
+              <div>MADE VISIBLE</div>
+            </div>
+
+            <button
+              onClick={() => navigate(user ? "/dashboard" : "/auth")}
+              className="mt-3 inline-flex items-center gap-2 border-b border-[#4dd2c6] pb-0.5 font-mono text-[10px] font-semibold tracking-[0.16em] text-[#6ce8dc] transition hover:border-white hover:text-white sm:mt-4 sm:text-[11px] sm:tracking-[0.18em]"
+            >
+              <span>{user ? "OPEN MY WORKSPACE" : "SIGN IN / REGISTER"}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
 
-          <button
-            onClick={() => navigate(user ? "/dashboard" : "/auth")}
-            className="mt-4 inline-flex items-center gap-2 border-b border-[#4dd2c6] pb-0.5 font-mono text-[11px] font-semibold tracking-[0.18em] text-[#6ce8dc] transition hover:border-white hover:text-white"
+          {/* LOWER-RIGHT VERTICAL DEPTH-SCALE RULER */}
+          <a
+            href="#depths"
+            className="group hidden items-center gap-4 sm:flex"
           >
-            <span>{user ? "OPEN MY WORKSPACE" : "SIGN IN / REGISTER"}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
+            <div className="flex flex-col items-end gap-4 font-mono text-[10px] font-medium tracking-[0.2em] text-[#d9ecef]">
+              <span className="text-right font-semibold text-white transition group-hover:text-[#6ce8dc]">
+                EXPLORE
+                <br />
+                THE DEPTHS
+              </span>
+              <span>10 ms</span>
+              <span>100 ms</span>
+              <span>DEEP AUDIT</span>
+            </div>
+            <div className="relative flex h-36 flex-col items-center">
+              <span className="h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_12px_rgba(108,232,220,0.95)]" />
+              <span className="w-px flex-1 bg-gradient-to-b from-white via-[#6ce8dc]/60 to-transparent" />
+            </div>
+          </a>
         </div>
-
-        {/* LOWER-RIGHT VERTICAL DEPTH-SCALE RULER */}
-        <a
-          href="#depths"
-          className="group absolute bottom-9 right-6 z-20 hidden items-center gap-4 sm:flex md:right-12"
-        >
-          <div className="flex flex-col items-end gap-4 font-mono text-[10px] font-medium tracking-[0.2em] text-[#d9ecef]">
-            <span className="text-right font-semibold text-white transition group-hover:text-[#6ce8dc]">
-              EXPLORE
-              <br />
-              THE DEPTHS
-            </span>
-            <span>10 ms</span>
-            <span>100 ms</span>
-            <span>DEEP AUDIT</span>
-          </div>
-          <div className="relative flex h-36 flex-col items-center">
-            <span className="h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_12px_rgba(108,232,220,0.95)]" />
-            <span className="w-px flex-1 bg-gradient-to-b from-white via-[#6ce8dc]/60 to-transparent" />
-          </div>
-        </a>
       </section>
 
       {/* SECTION 2: FULLY THEME-RESPONSIVE INTERACTIVE BLUEPRINT ARCHIVE */}
       <section
         id="depths"
-        className="abyss-grid-bg relative border-t border-[var(--border-strong)] py-24"
+        className="abyss-grid-bg relative border-t border-[var(--border-strong)] py-14 sm:py-24"
       >
-        <div className="mx-auto max-w-7xl px-6 sm:px-10 md:px-14">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+        <div className="mx-auto max-w-7xl px-4 sm:px-10 md:px-14">
+          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
             <div>
-              <div className="font-mono text-[11px] font-semibold tracking-[0.24em] text-sea">
+              <div className="font-mono text-[10px] font-semibold tracking-[0.22em] text-sea sm:text-[11px] sm:tracking-[0.24em]">
                 02 / BENEATH THE SURFACE
               </div>
-              <h2 className="mt-3 font-serif text-4xl font-normal text-ink sm:text-5xl">
+              <h2 className="mt-2.5 font-serif text-3xl font-normal text-ink sm:mt-3 sm:text-5xl">
                 Inspect Live Architectures Before You Deploy
               </h2>
             </div>
@@ -461,16 +512,16 @@ export function LandingPage() {
             <button
               onClick={() => handleLaunchDemo(activeTemplate.id)}
               disabled={launching}
-              className="inline-flex shrink-0 items-center gap-2.5 self-start whitespace-nowrap rounded-[2px] bg-vermilion px-5 py-3 font-mono text-[11px] font-semibold tracking-[0.18em] text-white transition hover:opacity-90 md:self-auto"
+              className="inline-flex w-full shrink-0 items-center justify-center gap-2.5 rounded-[2px] bg-vermilion px-4 py-3 font-mono text-[10px] font-semibold tracking-[0.16em] text-white transition hover:opacity-90 sm:w-auto sm:px-5 sm:text-[11px] sm:tracking-[0.18em]"
             >
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="h-4 w-4 shrink-0" />
               <span>OPEN THIS BLUEPRINT IN SANDBOX</span>
             </button>
           </div>
 
           <div
             id="archive"
-            className="mt-10 flex flex-wrap gap-2.5 border-b border-[var(--border-hairline)] pb-5"
+            className="no-scrollbar mt-8 flex flex-nowrap gap-2 overflow-x-auto border-b border-[var(--border-hairline)] pb-4 sm:mt-10 sm:flex-wrap sm:gap-2.5 sm:pb-5"
           >
             {STARTER_TEMPLATE_LIST.map((tpl, i) => {
               const selected = tpl.id === activeTplId;
@@ -479,7 +530,7 @@ export function LandingPage() {
                   key={tpl.id}
                   type="button"
                   onClick={() => setActiveTplId(tpl.id)}
-                  className={`rounded-[2px] border px-4 py-2 font-mono text-[11px] font-medium tracking-[0.12em] transition ${
+                  className={`shrink-0 rounded-[2px] border px-3.5 py-2 font-mono text-[10px] font-medium tracking-[0.12em] transition sm:px-4 sm:text-[11px] ${
                     selected
                       ? "border-sea bg-sea/15 font-semibold text-ink"
                       : "border-[var(--border-strong)] bg-surface/60 text-muted hover:border-sea hover:text-ink"
@@ -491,27 +542,27 @@ export function LandingPage() {
             })}
           </div>
 
-          <div className="mt-10">
+          <div className="mt-8 sm:mt-10">
             <InteractiveDepthTopology template={activeTemplate} isDark={isDark} />
           </div>
 
-          <div className="mt-20 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-14 grid gap-6 sm:mt-20 sm:grid-cols-2 sm:gap-8 lg:grid-cols-4">
             {PILLARS.map((p) => (
-              <div key={p.idx} className="border-t-2 border-[var(--border-strong)] pt-5">
+              <div key={p.idx} className="border-t-2 border-[var(--border-strong)] pt-4 sm:pt-5">
                 <div className="font-mono text-[11px] font-semibold tracking-[0.18em] text-sea">
                   {p.idx} / {p.label}
                 </div>
-                <p className="mt-3 text-sm leading-relaxed text-muted">{p.detail}</p>
+                <p className="mt-2.5 text-sm leading-relaxed text-muted sm:mt-3">{p.detail}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <footer className="border-t border-[var(--border-hairline)] bg-surface py-8">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 font-mono text-[11px] font-medium tracking-[0.16em] text-muted sm:flex-row sm:px-10 md:px-14">
+      <footer className="border-t border-[var(--border-hairline)] bg-surface py-6 sm:py-8">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 text-center font-mono text-[10px] font-medium tracking-[0.14em] text-muted sm:flex-row sm:px-10 sm:text-left sm:text-[11px] sm:tracking-[0.16em] md:px-14">
           <span className="text-ink">● ARCHBOARD AI — 100% FREE STACK ($0/MO)</span>
-          <span>REACT FLOW · EXPRESS · SOCKET.IO · MONGODB ATLAS M0 · GEMINI 2.5</span>
+          <span>REACT FLOW · EXPRESS · SOCKET.IO · MONGODB ATLAS M0 · GEMINI 3.5</span>
         </div>
       </footer>
     </div>

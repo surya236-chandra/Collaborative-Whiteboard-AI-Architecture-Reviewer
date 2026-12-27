@@ -203,7 +203,7 @@ export function AISidebar({ onLocateElements, onAfterPatch }) {
   const activeGrade = activeQuestion ? gradesByQ[activeQuestion.id] : null;
 
   return (
-    <aside className="atelier-panel fixed bottom-3 right-3 top-20 z-30 flex w-[410px] max-w-[calc(100vw-24px)] flex-col rounded-[2px]">
+    <aside className="atelier-panel fixed bottom-16 right-2 top-16 z-40 flex w-[calc(100vw-16px)] max-w-[410px] flex-col rounded-[2px] sm:bottom-3 sm:right-3 sm:top-20 sm:z-30 sm:w-[410px]">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
         <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.15em] text-sea">

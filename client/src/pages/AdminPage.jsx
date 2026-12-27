@@ -157,48 +157,52 @@ export function AdminPage() {
   return (
     <div className="abyss-grid-bg min-h-screen text-ink">
       <header className="sticky top-0 z-30 border-b border-[var(--border-strong)] bg-[var(--bg-glass)] backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 sm:px-10">
-          <div className="flex items-center gap-4">
-            <Link to="/dashboard" className="text-muted transition hover:text-ink">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-10">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <Link to="/dashboard" className="shrink-0 text-muted transition hover:text-ink">
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.22em] text-ink">
-              <Shield className="h-4 w-4 text-vermilion" />
-              <span>ARCHBOARD // ADMIN CONSOLE</span>
+            <div className="flex min-w-0 items-center gap-2 font-mono text-[10px] font-semibold tracking-[0.16em] text-ink sm:text-[11px] sm:tracking-[0.22em]">
+              <Shield className="h-4 w-4 shrink-0 text-vermilion" />
+              <span className="truncate sm:hidden">ADMIN</span>
+              <span className="hidden truncate sm:inline">ARCHBOARD // ADMIN CONSOLE</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <a
               href={`${API_BASE_URL}/api/docs`}
               target="_blank"
               rel="noreferrer"
-              className="hidden items-center gap-1.5 rounded-[2px] border border-sea/60 bg-sea/10 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-wider text-sea transition hover:bg-sea hover:text-white dark:hover:text-[#041319] sm:inline-flex"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-sea/60 bg-sea/10 px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-wider text-sea transition hover:bg-sea hover:text-white dark:hover:text-[#041319] sm:px-3"
             >
               <BookOpen className="h-3.5 w-3.5" />
-              <span>API DOCS</span>
+              <span className="hidden sm:inline">API DOCS</span>
             </a>
             <span className="hidden font-mono text-[11px] font-medium text-sea md:inline">
               {user.email}
             </span>
             <button
               onClick={toggleTheme}
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold text-ink hover:border-sea"
+              aria-label="Toggle theme"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-surface px-2.5 py-1.5 font-mono text-[11px] font-semibold text-ink hover:border-sea sm:px-3"
             >
               {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              <span>{isDark ? "PARCHMENT" : "ABYSSAL"}</span>
+              <span className="hidden sm:inline">{isDark ? "PARCHMENT" : "ABYSSAL"}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-10 sm:px-10">
-        <div className="flex flex-col justify-between gap-4 border-b border-[var(--border-strong)] pb-6 md:flex-row md:items-end">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-10 sm:py-10">
+        <div className="flex flex-col justify-between gap-4 border-b border-[var(--border-strong)] pb-5 sm:pb-6 md:flex-row md:items-end">
           <div>
-            <div className="font-mono text-[11px] font-semibold tracking-[0.22em] text-sea">
+            <div className="font-mono text-[10px] font-semibold tracking-[0.16em] text-sea sm:text-[11px] sm:tracking-[0.22em]">
               PLATFORM GOVERNANCE · REDIS SHORT-SERVICES · USER QUOTAS
             </div>
-            <h1 className="mt-2 font-serif text-5xl text-ink">User &amp; Quota Management</h1>
+            <h1 className="mt-2 font-serif text-3xl text-ink sm:text-5xl">
+              User &amp; Quota Management
+            </h1>
           </div>
 
           {toast && (
@@ -217,7 +221,7 @@ export function AdminPage() {
         {/* KPI Cards */}
         {overview && (
           <>
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
               {[
                 { label: "TOTAL USERS", value: overview.totalUsers, sub: `${overview.verifiedUsers} verified · ${overview.demoUsers} demo` },
                 { label: "TOTAL BOARDS", value: overview.totalBoards, sub: "MongoDB Atlas M0" },
@@ -315,20 +319,20 @@ export function AdminPage() {
                 e.preventDefault();
                 loadAll(search);
               }}
-              className="flex gap-2"
+              className="flex w-full gap-2 sm:w-auto"
             >
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-initial">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search user email or name..."
-                  className="rounded-[2px] border border-[var(--border-strong)] bg-surface py-2 pl-9 pr-3 font-mono text-xs text-ink outline-none focus:border-sea"
+                  className="w-full rounded-[2px] border border-[var(--border-strong)] bg-surface py-2 pl-9 pr-3 font-mono text-xs text-ink outline-none focus:border-sea sm:w-60"
                 />
               </div>
               <button
                 type="submit"
-                className="rounded-[2px] border border-[var(--border-strong)] bg-surface px-3 py-2 font-mono text-[11px] font-semibold text-ink hover:border-sea"
+                className="shrink-0 rounded-[2px] border border-[var(--border-strong)] bg-surface px-3 py-2 font-mono text-[11px] font-semibold text-ink hover:border-sea"
               >
                 SEARCH
               </button>

@@ -104,7 +104,7 @@ export function SnapshotDrawer({ open, onClose }) {
   }
 
   return (
-    <aside className="atelier-panel fixed right-3 top-20 z-30 flex max-h-[calc(100vh-148px)] w-80 flex-col rounded-[2px]">
+    <aside className="atelier-panel fixed right-2 top-16 z-40 flex max-h-[calc(100dvh-136px)] w-[calc(100vw-16px)] max-w-80 flex-col rounded-[2px] sm:right-3 sm:top-20 sm:z-30 sm:max-h-[calc(100vh-148px)] sm:w-80">
       <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
         <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.16em] text-sea">
           <History className="h-3.5 w-3.5" />
